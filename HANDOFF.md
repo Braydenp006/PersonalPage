@@ -98,7 +98,7 @@ not by screenshots; the owner judges feel in a real browser. Known, not ours: th
 
 ## Other open items
 
-`CONTEXT.md` section 10 (to do) and section 12 (before launch). The Projects page is still a mock. Placeholder text is
+`CONTEXT.md` section 10 (to do) and section 12 (before launch). The Projects page is built (see README). Placeholder text is
 `[TODO]`. Desktop only (phone widths not checked).
 
 ## Site review: worth doing and minor (2026-11-25)
@@ -128,7 +128,7 @@ Found in an audit against common AI-site mistakes. Not done yet unless marked.
 - **Bike & Hammer** copy in `work/bike-and-hammer/` refreshed from `~/Projects/bike&hammer` (build with
   `npx @11ty/eleventy --output=<scratch>`, copy only the home page, `css/style.css` and the images it uses, and rewrite
   `/...` paths to `/work/bike-and-hammer/...`). The source repo had an uncommitted `src/css/style.css` change when copied.
-- **Arcade demos** (the arcade machine itself isn't built; the Projects page is still a mock): `arcade/tictacminmax/`
+- **Arcade demos** (they play inside the arcade machine on the Projects page): `arcade/tictacminmax/`
   (the owner's real Python via pygbag), `arcade/meteor-shower/` (AstroidClone via pygbag), `arcade/floodfill.html` (a
   JS port, since it's Java). Rebuild steps and caveats are in `CONTEXT.md` section 7. Not tested: Meteor Shower's death /
   restart / countdown path.

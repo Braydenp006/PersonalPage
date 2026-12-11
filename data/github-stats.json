@@ -1,0 +1,150 @@
+{
+ "generated": "2026-12-11T03:59:43Z",
+ "repos": {
+  "Braydenp006/handoff": {
+   "url": "https://github.com/Braydenp006/handoff",
+   "private": false,
+   "stars": 0,
+   "forks": 0,
+   "commits": 192,
+   "created": "2026-12-02T22:58:01Z",
+   "pushed": "2026-12-11T03:35:00Z",
+   "languages": {
+    "Shell": 1171867,
+    "Python": 337682,
+    "HTML": 1951,
+    "CSS": 1121,
+    "Dockerfile": 124
+   }
+  },
+  "Braydenp006/styli": {
+   "url": "https://github.com/Braydenp006/styli",
+   "private": false,
+   "stars": 1,
+   "forks": 0,
+   "commits": 177,
+   "created": "2026-11-24T21:21:45Z",
+   "pushed": "2026-12-11T03:36:46Z",
+   "languages": {
+    "Go": 2183988,
+    "Kotlin": 1770046,
+    "JavaScript": 702851,
+    "CSS": 109680,
+    "Makefile": 2831,
+    "HTML": 2062
+   }
+  },
+  "Braydenp006/Onizuka": {
+   "url": "https://github.com/Braydenp006/Onizuka",
+   "private": true,
+   "stars": 0,
+   "forks": 0,
+   "commits": 5,
+   "created": "2026-12-04T23:16:32Z",
+   "pushed": "2026-12-11T01:24:54Z",
+   "languages": {
+    "Python": 154453
+   }
+  },
+  "Braydenp006/willbot": {
+   "url": "https://github.com/Braydenp006/willbot",
+   "private": false,
+   "stars": 1,
+   "forks": 0,
+   "commits": 15,
+   "created": "2026-10-13T19:54:54Z",
+   "pushed": "2026-11-24T05:54:36Z",
+   "languages": {
+    "Python": 9244,
+    "HTML": 5225,
+    "JavaScript": 3548,
+    "Shell": 753
+   }
+  },
+  "Braydenp006/Phisher": {
+   "url": "https://github.com/Braydenp006/Phisher",
+   "private": false,
+   "stars": 0,
+   "forks": 0,
+   "commits": 86,
+   "created": "2025-06-17T15:35:09Z",
+   "pushed": "2026-11-24T04:46:17Z",
+   "languages": {
+    "HTML": 16391,
+    "Python": 11919
+   }
+  },
+  "Braydenp006/AstroidClone": {
+   "url": "https://github.com/Braydenp006/AstroidClone",
+   "private": false,
+   "stars": 0,
+   "forks": 0,
+   "commits": 2,
+   "created": "2024-11-28T21:36:37Z",
+   "pushed": "2026-11-24T22:02:40Z",
+   "languages": {
+    "Python": 32960
+   }
+  },
+  "Braydenp006/TicTacMinMax": {
+   "url": "https://github.com/Braydenp006/TicTacMinMax",
+   "private": false,
+   "stars": 0,
+   "forks": 0,
+   "commits": 1,
+   "created": "2024-11-28T21:52:58Z",
+   "pushed": "2024-11-28T21:53:55Z",
+   "languages": {
+    "Python": 8672
+   }
+  },
+  "Braydenp006/FloodFill": {
+   "url": "https://github.com/Braydenp006/FloodFill",
+   "private": false,
+   "stars": 0,
+   "forks": 0,
+   "commits": 1,
+   "created": "2025-01-26T01:05:27Z",
+   "pushed": "2025-01-26T01:11:15Z",
+   "languages": {
+    "Java": 46805
+   }
+  },
+  "Braydenp006/LightControlledCar": {
+   "url": "https://github.com/Braydenp006/LightControlledCar",
+   "private": false,
+   "stars": 0,
+   "forks": 0,
+   "commits": 4,
+   "created": "2024-11-28T21:44:56Z",
+   "pushed": "2026-11-24T04:54:16Z",
+   "languages": {
+    "C++": 6994
+   }
+  },
+  "Braydenp006/williammod": {
+   "url": "https://github.com/Braydenp006/williammod",
+   "private": false,
+   "stars": 0,
+   "forks": 0,
+   "commits": 3,
+   "created": "2024-11-27T21:24:28Z",
+   "pushed": "2026-11-20T23:56:15Z",
+   "languages": {
+    "Java": 215957
+   }
+  },
+  "Braydenp006/VrankFighters": {
+   "url": "https://github.com/Braydenp006/VrankFighters",
+   "private": false,
+   "stars": 0,
+   "forks": 0,
+   "commits": 1,
+   "created": "2024-11-28T21:48:46Z",
+   "pushed": "2024-11-28T21:49:51Z",
+   "languages": {
+    "Python": 46161
+   }
+  }
+ }
+}

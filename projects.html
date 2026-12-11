@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Projects · Brayden Paterson</title>
-<meta name="description" content="Brayden Paterson's projects: a voice assistant, a phishing simulation, a home server, games, mods and hardware.">
+<meta name="description" content="Brayden Paterson's projects: AI developer tools, a notes app, a voice assistant, a phishing simulation, a home server, games, mods and hardware.">
 <link rel="icon" href="/favicon.ico" sizes="32x32">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -12,7 +12,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Brayden Paterson">
 <meta property="og:title" content="Projects · Brayden Paterson">
-<meta property="og:description" content="Brayden Paterson's projects: a voice assistant, a phishing simulation, a home server, games, mods and hardware.">
+<meta property="og:description" content="Brayden Paterson's projects: AI developer tools, a notes app, a voice assistant, a phishing simulation, a home server, games, mods and hardware.">
 <meta property="og:url" content="https://braydenpaterson.ca/projects.html">
 <meta property="og:image" content="https://braydenpaterson.ca/assets/previews/share.jpg">
 <meta property="og:image:width" content="1200">
@@ -21,10 +21,10 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#1c1714">
 <link rel="stylesheet" href="css/styles.css?v=15">
-<link rel="stylesheet" href="css/projects.css?v=1">
+<link rel="stylesheet" href="css/projects.css?v=2">
 </head>
 <body class="sky-page">
-<script>document.documentElement.classList.add('js')</script>
+<script>document.documentElement.classList.add('js');setTimeout(()=>{if(!window.skyUp)document.documentElement.classList.remove('js')},10000)   // the scene never started: show the plain list</script>
 
 <canvas id="sky" aria-hidden="true"></canvas>
 <div id="flash" aria-hidden="true"></div>
@@ -32,49 +32,63 @@
 <a class="sky-home" href="index.html">◂ Home</a>
 <a class="sky-priv" href="privacy.html">Privacy</a>
 
-<!-- The singularity: click it to set the universe off. -->
-<button id="bang" type="button" aria-label="Projects: move the cursor into the star, or press this, to set off the big bang"><span>Projects</span><small>touch it</small></button>
-
-<div id="labels"></div>
-
-<!-- The playable arcade: a game from the Arcade planet opens in this cabinet screen. -->
-<div id="cab" hidden role="dialog" aria-modal="true" aria-labelledby="cab-title">
-  <div class="cab-box"><div class="cab-marquee"><span id="cab-title"></span><button type="button" id="cab-x" aria-label="Close the game">✕ Close</button></div>
-  <iframe id="cab-frame" title="Game" allow="autoplay; fullscreen; gamepad"></iframe></div>
+<!-- The first visit starts on a single point of light. Press it and the system is born; later visits skip straight to the system. -->
+<div id="gate" hidden>
+  <button id="bang" type="button" aria-label="Projects: press to begin"><span class="t">Projects</span><span class="s">Press to begin</span></button>
+  <button id="skip" type="button">Skip intro</button>
 </div>
+
+<div id="labels" aria-hidden="true"></div>
+<nav id="index" aria-label="Projects"></nav>
+<button id="replay" type="button">Replay intro</button>
+<p id="hint">Drag to look around. Pick a world to open it.</p>
 
 <aside id="panel" hidden aria-live="polite">
   <div id="panel-body"></div>
   <nav><button type="button" id="prev" aria-label="Previous project">‹</button><button type="button" id="back">Back to the system</button><button type="button" id="next" aria-label="Next project">›</button></nav>
 </aside>
 
+<!-- The real game, pinned over the arcade cabinet's screen while you play. -->
+<div id="cab" hidden role="dialog" aria-labelledby="cab-title">
+  <iframe id="cab-frame" title="Game" allow="autoplay; fullscreen; gamepad"></iframe><div class="crt" aria-hidden="true"></div>
+  <div class="cab-bar"><span id="cab-title"></span><button type="button" id="cab-x">Leave the machine <kbd>Esc</kbd></button></div>
+</div>
+
 <main id="intro">
 <h1>Projects</h1>
 <p>Things I've built: software, hardware, and a few games.</p>
 
-<!-- ===== EDIT HERE: one <li> per project. data-c = planet colour, data-s = size, data-k = rock | gas | ring | ice ===== -->
+<!-- ===== EDIT HERE: one <li> per project, in orbit order (the first is closest to the sun).
+     data-k   what the world is: rock | gas | ice | ocean | terminal | paper (ringed) | binary (two worlds)
+              | model (a .glb in data-model) | server (the Z420) | pc (my PC) | arcade (the cabinet; its <ul> lists the games)
+     data-c   colour        data-s  size (about 0.8 to 1.6)
+     data-tag the small line above the title        data-status  a tag beside the title, like "In progress"
+     data-repo owner/name on GitHub: commits, dates and languages come from data/github-stats.json
+              (run tools/github-stats.sh after adding one). A link to github.com in the <li> becomes the "on GitHub" link. ===== -->
 <ol id="list">
-  <li data-c="#9ef0c0" data-s="2.4" data-k="model" data-model="assets/models/WillHead.glb" data-hand><h2>willbot</h2><p>A talking-head voice assistant: faster-whisper, a local LLM, Chatterbox voice and a three.js head that lip-syncs.</p><a href="https://github.com/Braydenp006/willbot">Source</a></li>
-  <li data-c="#ff7a6b" data-s="1.1" data-k="fish"><h2>Phisher</h2><p>A phishing-awareness simulation with tracking links and a results report. Sent to 200+ employees.</p><a href="https://github.com/Braydenp006/Phisher">Source</a></li>
-  <li data-c="#6aa7ff" data-s="1.4" data-k="server"><h2>Home server</h2><p>FreeBSD on an HP Z420, one jail per service. It serves this site.</p><a href="how-it-runs.html">How it runs</a></li>
-  <li data-c="#5fe0d8" data-s="1.2" data-k="gas"><h2>styli</h2><p>In progress. A self-hosted notes app: handwrite on a tablet or type anywhere, sync between my own devices, and a local AI turns handwriting into plain Markdown. [TODO: screenshots]</p></li>
-  <li data-c="#8f7cff" data-s="1.9" data-k="arcade"><h2>Arcade</h2><p>Three games I wrote. Press Play and the camera zooms into the cabinet screen.</p>
+  <li data-k="binary" data-c="#d9a46c" data-s="1.15" data-tag="Developer tool · 2026" data-repo="Braydenp006/handoff"><h2>handoff</h2><p>Hands a scoped coding task to a cheaper worker model. Claude writes the brief and reviews the diff, and every run happens in its own git worktree. It comes with a benchmark of 43 tasks across 16 categories.</p><a href="https://github.com/Braydenp006/handoff">Source</a></li>
+  <li data-k="paper" data-c="#efe4cf" data-s="1.2" data-tag="Notes app · 2026" data-status="In progress" data-repo="Braydenp006/styli"><h2>Styli</h2><p>A local-first notes app. Handwriting comes first on Android, a Go hub serves a JSON API and a web UI, and a local AI reads handwriting into plain Markdown. The Go core is done and builds for Linux, FreeBSD and Windows.</p><a href="https://github.com/Braydenp006/styli">Source</a></li>
+  <li data-k="terminal" data-c="#a6ffbe" data-s="1" data-tag="Studrocket · learning tool · 2026" data-status="In progress" data-repo="Braydenp006/Onizuka"><h2>Oni</h2><p>A local-first, keyboard-first learning platform that runs in the terminal (Textual and Typer), with a tutor named Onizuka. The code is private for now.</p></li>
+  <li data-k="model" data-c="#9ef0c0" data-s="1.4" data-model="assets/models/WillHead.glb" data-tag="Voice assistant · 2026" data-repo="Braydenp006/willbot"><h2>willbot</h2><p>A talking-head voice assistant: faster-whisper, a local LLM, Chatterbox voice and a three.js head that lip-syncs.</p><a href="https://github.com/Braydenp006/willbot">Source</a></li>
+  <li data-k="ocean" data-c="#4f86b8" data-s="1.05" data-tag="Security awareness · 2025" data-repo="Braydenp006/Phisher"><h2>Phisher</h2><p>A phishing-awareness simulation with tracking links and a results report. Sent to 200+ employees.</p><a href="https://github.com/Braydenp006/Phisher">Source</a></li>
+  <li data-k="server" data-c="#6aa7ff" data-s="1.2" data-tag="Infrastructure"><h2>Home server</h2><p>FreeBSD on an HP Z420, one jail per service. It serves this site.</p><a href="how-it-runs.html">How it runs</a></li>
+  <li data-k="arcade" data-c="#b49ad6" data-s="1.5" data-tag="Games"><h2>Arcade</h2><p>Three games I wrote. Press Play and the camera flies into the cabinet, where the real game runs on its screen.</p>
     <ul>
-      <li><a data-play href="arcade/meteor-shower/">Meteor Shower</a>: a Pygame shooter with power-ups, sound and a high score. <a href="https://github.com/Braydenp006/AstroidClone">Source</a></li>
-      <li><a data-play href="arcade/tictacminmax/">TicTacMinMax</a>: an unbeatable tic-tac-toe AI using minimax. <a href="https://github.com/Braydenp006/TicTacMinMax">Source</a></li>
-      <li><a data-play href="arcade/floodfill.html">FloodFill</a>: the flood-fill algorithm on a pixel grid. <a href="https://github.com/Braydenp006/FloodFill">Source</a></li>
+      <li data-repo="Braydenp006/AstroidClone" data-about="A Pygame shooter with power-ups, sound and a high score."><a data-play href="arcade/meteor-shower/">Meteor Shower</a>: a Pygame shooter with power-ups, sound and a high score. <a href="https://github.com/Braydenp006/AstroidClone">Source</a></li>
+      <li data-repo="Braydenp006/TicTacMinMax" data-about="An unbeatable tic-tac-toe AI using minimax."><a data-play href="arcade/tictacminmax/">TicTacMinMax</a>: an unbeatable tic-tac-toe AI using minimax. <a href="https://github.com/Braydenp006/TicTacMinMax">Source</a></li>
+      <li data-repo="Braydenp006/FloodFill" data-about="The flood-fill algorithm on a pixel grid."><a data-play href="arcade/floodfill.html">FloodFill</a>: the flood-fill algorithm on a pixel grid. <a href="https://github.com/Braydenp006/FloodFill">Source</a></li>
     </ul></li>
-  <li data-c="#ffd36a" data-s="1" data-k="rock"><h2>Light-following car</h2><p>An Arduino car you steer with a flashlight, using four light sensors.</p><a href="https://github.com/Braydenp006/LightControlledCar">Source</a></li>
-  <li data-c="#7ccf6a" data-s="1.1" data-k="rock"><h2>William mod</h2><p>A Minecraft Forge mod adding a tameable custom mob with its own model, sounds and AI.</p><a href="https://github.com/Braydenp006/williammod">Source</a></li>
-  <li data-c="#b9a7ff" data-s="1.5" data-k="pc"><h2>PC building</h2><p>Computers I've built, with photos and details on the Other work page.</p><a href="other-work.html">Other work</a></li>
-  <li data-c="#8fb8ff" data-s="1" data-k="ice"><h2>Linux setup</h2><p>Arch / CachyOS with niri and Quickshell. [TODO: dotfiles link]</p></li>
-  <li data-c="#d49a5a" data-s="1.2" data-k="gas"><h2>Tube radio mod</h2><p>In progress. Adding Bluetooth to an old tube radio. [TODO: a line about it]</p></li>
-  <li data-c="#e04a3a" data-s=".9" data-k="rock"><h2>11-bit encoder</h2><p>A binary encoder built from redstone logic gates in Minecraft. [TODO: gate count, what was hard]</p></li>
-  <li data-c="#c58fb0" data-s=".9" data-k="ice"><h2>VrankFighters</h2><p>My first game, a Pygame project made to learn Python.</p></li>
+  <li data-k="pc" data-c="#b9a7ff" data-s="1.2" data-tag="Hardware"><h2>PC building</h2><p>Computers I've built, with photos and details on the Other work page.</p><a href="other-work.html">Other work</a></li>
+  <li data-k="rock" data-c="#8c9e8f" data-s="1" data-tag="Minecraft mod · 2024" data-repo="Braydenp006/williammod"><h2>William mod</h2><p>A Minecraft Forge mod adding a tameable custom mob with its own model, sounds and AI.</p><a href="https://github.com/Braydenp006/williammod">Source</a></li>
+  <li data-k="rock" data-c="#c9a15e" data-s=".9" data-tag="Arduino" data-repo="Braydenp006/LightControlledCar"><h2>Light-following car</h2><p>An Arduino car you steer with a flashlight, using four light sensors.</p><a href="https://github.com/Braydenp006/LightControlledCar">Source</a></li>
+  <li data-k="ice" data-c="#8fa6c8" data-s=".95" data-tag="Desktop"><h2>Linux setup</h2><p>Arch / CachyOS with niri and Quickshell.</p><!-- TODO: dotfiles link --></li>
+  <li data-k="gas" data-c="#d49a5a" data-s="1.15" data-tag="Hardware" data-status="In progress"><h2>Tube radio mod</h2><p>Adding Bluetooth to an old tube radio.</p><!-- TODO: a line about it --></li>
+  <li data-k="rock" data-c="#b5544a" data-s=".85" data-tag="Minecraft redstone"><h2>11-bit encoder</h2><p>A binary encoder built from redstone logic gates in Minecraft.</p><!-- TODO: gate count, what was hard --></li>
+  <li data-k="ice" data-c="#8a8798" data-s=".85" data-tag="My first game" data-repo="Braydenp006/VrankFighters"><h2>VrankFighters</h2><p>My first game, a Pygame project made to learn Python.</p></li>
 </ol>
 </main>
 
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"},"integrity":{"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/environments/RoomEnvironment.js":"sha384-9ItPPH2vgKbkvgrqTKq7ptGYe+WuAnqlZtlqleJW4/CJjnM5R7C+efD6iS7ADPJ9","https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/GLTFLoader.js":"sha384-Lq1Wl94so5JCKGDvezrdVMJhdeKQkwb8iwRo59QrPPd61CnrCJZLxYmFlQ8ZuOKR","https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/utils/BufferGeometryUtils.js":"sha384-wOjwauvHlJO7K6APr7FmMGH2nupQa3Ndzas9bJZhsAMOK055efJud8ns4aYmASKv","https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js":"sha384-IDC7sAMAIMB/TZ6dgKKPPAKZ2bXXXP8+FBMBC8cU319eBhKITx+PaalhfDkDNH28"}}</script>
-<script type="module" src="js/projects.js?v=1"></script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"},"integrity":{"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js":"sha384-IDC7sAMAIMB/TZ6dgKKPPAKZ2bXXXP8+FBMBC8cU319eBhKITx+PaalhfDkDNH28","https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/environments/RoomEnvironment.js":"sha384-9ItPPH2vgKbkvgrqTKq7ptGYe+WuAnqlZtlqleJW4/CJjnM5R7C+efD6iS7ADPJ9","https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/GLTFLoader.js":"sha384-Lq1Wl94so5JCKGDvezrdVMJhdeKQkwb8iwRo59QrPPd61CnrCJZLxYmFlQ8ZuOKR","https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/utils/BufferGeometryUtils.js":"sha384-wOjwauvHlJO7K6APr7FmMGH2nupQa3Ndzas9bJZhsAMOK055efJud8ns4aYmASKv","https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/EffectComposer.js":"sha384-L+Ns9skCAqjab7aG8LH5VLknBCoENW7p37sOj39jnITwlWZFabWc29JwzgYf6ygy","https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/RenderPass.js":"sha384-JBzMcXwTgF2e9tw3AU4+jg+nVDdl7hTHlT0C5qZVa/1DUUe/KIm4L3e2jorIH28/","https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/UnrealBloomPass.js":"sha384-NLbvCtTvm5zjFCKW1mFWUjcnFLVOn258z3hKOAoYCXJ1DtQO54I+x5LPquFbIig+","https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/OutputPass.js":"sha384-pAQ55aG4oXjA92n2goVLMWU14Ik/bNUs29MfxOM6meGyGzTJoFm7WxEU0D0SqsNI","https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/Pass.js":"sha384-gSqIFh8vMmp1veyOysIS3KPVUl/A5JPefYvW4b89OeYeW0bwkrjN7qcC1h0XJK/K","https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/ShaderPass.js":"sha384-zetU6HhR/vTtgSvnS9DE+GQPZhVT/ZOSLa/1+DSM6rkM9hvBgQWr9bCEosZt93ch","https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/MaskPass.js":"sha384-SDM80tiGflO8UDV/QzR/mASjcc/+wF7KfRVFNHJUIPcTctwoPI8GoWVTlccZw7V4","https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/shaders/CopyShader.js":"sha384-kzVlcj2amFaRNIWZ5zE0PmIN+QTNWWvrgKk31S8N/7w0nf7Qq3xqxHRLbD2UPPSl","https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/shaders/LuminosityHighPassShader.js":"sha384-a6qrIDfNt1Ss7Z4VtgMalz9gq8H/Up3lSSf1Agc4HRaDMvNd9eP9k7DckAv5JxQF","https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/shaders/OutputShader.js":"sha384-CdpJL3xlIkjJQAbzgyazSoOx+/oBcwUCsBVSU25SKy8/PEdYEn24U+4mnmx3R4YX"}}</script>
+<script type="module" src="js/projects.js?v=2"></script>
 </body>
 </html>

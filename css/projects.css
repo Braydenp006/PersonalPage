@@ -1,44 +1,121 @@
-/* Projects page: a three.js universe (js/projects.js). Without JS the <ol id="list"> is shown as a plain list. */
-html:has(.sky-page),.sky-page{background:#000;color:#efe6da;overflow:hidden}
+/* Projects page: a three.js solar system (js/projects.js). Without JS the <ol id="list"> is shown as a plain list. */
+html:has(.sky-page),.sky-page{background:#000;color:#ece6dc;overflow:hidden}
 html:not(.js):has(.sky-page),html:not(.js) .sky-page{overflow:auto}
-.sky-page{font:400 16px/1.5 var(--font-name,ui-monospace,monospace)}
+.sky-page{--ui:'Satoshi',system-ui,-apple-system,'Segoe UI',sans-serif;--line:rgba(236,230,220,.14);--dim:rgba(236,230,220,.62);
+  font:400 16px/1.55 var(--ui);-webkit-font-smoothing:antialiased}
+.sky-page button{font:inherit;color:inherit}
+
+/* no JS: the plain list */
 #intro{max-width:640px;margin:0 auto;padding:80px var(--gutter)}
-.js #intro,html:not(.js) #sky,html:not(.js) #bang,html:not(.js) #flash{display:none}
-#intro li{margin:0 0 18px}#intro h2{margin:0;font-size:1.1rem}#intro a{color:#9ec5ff;margin-right:12px}
-#sky{position:fixed;inset:0;width:100%;height:100%;display:block}
-#flash{position:fixed;inset:0;background:radial-gradient(circle,#fff 0,#f0e6ff 45%,#c3a6ff 100%);opacity:0;pointer-events:none}
-.sky-home,.sky-priv{position:fixed;z-index:3;color:#efe6da;text-decoration:none;font-size:14px;padding:6px 8px}
-.sky-home{top:14px;left:var(--gutter);font-weight:600;font-size:16px}.sky-priv{bottom:10px;left:var(--gutter);opacity:.5}
-.sky-home:hover,.sky-priv:hover{text-decoration:underline}
-#bang{position:fixed;left:50%;top:50%;width:260px;height:260px;margin:-130px 0 0 -130px;border:0;border-radius:50%;background:none;color:#fff;cursor:pointer;z-index:2;font:inherit}
-#bang span{position:absolute;left:0;right:0;top:calc(100% + 6px);letter-spacing:.35em;text-transform:uppercase;font-size:14px}
-#bang small{position:absolute;left:0;right:0;top:calc(100% + 30px);opacity:.5;font-size:12px;animation:blink 2s infinite}
-@keyframes blink{50%{opacity:.1}}
-#bang.gone{display:none}
-#labels{position:fixed;inset:0;pointer-events:none;z-index:1;opacity:0;transition:opacity 1s}
-#labels.on{opacity:1}
-.lbl{position:absolute;left:0;top:0;pointer-events:auto;background:none;border:0;color:#efe6da;font:inherit;font-size:13px;padding:2px 6px;cursor:pointer;white-space:nowrap;opacity:.65;text-shadow:0 0 6px #000,0 0 3px #000;transition:opacity .2s}
-.lbl:hover,.lbl:focus-visible,.lbl.hot{opacity:1;color:#fff}
+.js #intro,html:not(.js) #sky,html:not(.js) #gate,html:not(.js) #flash,html:not(.js) #index,html:not(.js) #replay,html:not(.js) #hint{display:none}
+#intro li{margin:0 0 18px}#intro h2{margin:0;font-size:1.1rem}#intro a{color:#b9cdf0;margin-right:12px}
+
+#sky{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#flash{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(circle at 50% 50%,#fff 0,#f6efff 30%,rgba(190,170,255,.55) 65%,rgba(0,0,0,0) 100%)}
+#flash.go{animation:flash 1.6s cubic-bezier(.1,.7,.2,1) forwards}
+@keyframes flash{0%{opacity:0}6%{opacity:.92}100%{opacity:0}}
+body.fade-in #sky{animation:fadein 1.6s ease-out both}
+@keyframes fadein{from{opacity:0}}
+
+.sky-home,.sky-priv{position:fixed;z-index:4;color:#ece6dc;text-decoration:none;font-size:14px;padding:6px 8px;letter-spacing:.02em}
+.sky-home{top:14px;left:var(--gutter);font-weight:500;font-size:15px}.sky-priv{bottom:12px;left:var(--gutter);opacity:.45}
+.sky-home:hover,.sky-priv:hover{text-decoration:underline;text-underline-offset:3px}
+
+/* the gate: a point of light, a word, and a quiet way past */
+#gate{position:fixed;inset:0;z-index:3;pointer-events:none}
+#gate[hidden]{display:none}
+#bang{pointer-events:auto;position:absolute;left:50%;top:50%;width:220px;height:220px;margin:-110px 0 0 -110px;border:0;border-radius:50%;background:none;cursor:pointer}
+#bang .t,#bang .s{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap}
+#bang .t{top:calc(100% + 10px);font-weight:500;font-size:13px;letter-spacing:.5em;text-transform:uppercase;padding-left:.5em}
+#bang .s{top:calc(100% + 36px);font-size:12px;color:var(--dim);animation:breathe 3.2s ease-in-out infinite}
+#bang:focus-visible{outline:1px solid rgba(255,255,255,.4);outline-offset:-30px}
+@keyframes breathe{50%{opacity:.35}}
+#skip{pointer-events:auto;position:absolute;right:var(--gutter);bottom:12px;background:none;border:0;color:var(--dim);font-size:13px;padding:6px 8px;cursor:pointer}
+#skip:hover{color:#fff}
+#gate.gone{opacity:0;transition:opacity .5s;pointer-events:none}#gate.gone *{pointer-events:none}
+
+/* labels over the worlds */
+#labels{position:fixed;inset:0;pointer-events:none;z-index:1;opacity:0;transition:opacity 1.4s}
+body.live #labels{opacity:1}body.playing #labels{opacity:0}
+.lbl{position:absolute;left:0;top:0;pointer-events:auto;background:none;border:0;padding:4px 6px 10px;cursor:pointer;white-space:nowrap;
+  font-size:11.5px;font-weight:500;letter-spacing:.14em;text-transform:uppercase;color:rgba(236,230,220,.55);transition:color .25s,opacity .25s}
+.lbl::after{content:"";position:absolute;left:50%;bottom:2px;width:1px;height:6px;background:currentColor;opacity:.6}
+.lbl:hover,.lbl.hot{color:#fff}
 .lbl.sel{opacity:0}
-#panel{position:fixed;z-index:3;right:var(--gutter);top:50%;transform:translateY(-50%);width:min(340px,40vw);padding:24px;background:rgba(10,10,16,.72);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.18);border-radius:6px}
+body.focused .lbl:not(.hot){opacity:.35}
+
+/* the index: every project, in orbit order, along the bottom */
+#index{position:fixed;z-index:2;left:50%;bottom:14px;transform:translateX(-50%);max-width:min(1100px,calc(100vw - 2 * var(--gutter) - 220px));display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;
+  padding:4px;border:1px solid var(--line);border-radius:999px;background:rgba(10,10,14,.5);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  opacity:0;transition:opacity 1.4s .4s;pointer-events:none}
+#index::-webkit-scrollbar{display:none}
+body.live #index{opacity:1;pointer-events:auto}body.playing #index{opacity:0;pointer-events:none}
+#index button{flex:none;background:none;border:0;border-radius:999px;padding:6px 12px;font-size:13px;color:var(--dim);cursor:pointer;white-space:nowrap;transition:background .2s,color .2s}
+#index button b{font-weight:500;font-size:11px;opacity:.55;margin-right:2px;font-variant-numeric:tabular-nums}
+#index button:hover,#index button.hot{color:#fff;background:rgba(255,255,255,.07)}
+#index button.sel{color:#14110e;background:#ece6dc}#index button.sel b{opacity:.6}
+#replay{position:fixed;z-index:2;right:var(--gutter);bottom:12px;background:none;border:0;color:var(--dim);font-size:13px;padding:6px 8px;cursor:pointer;opacity:0;pointer-events:none;transition:opacity 1s 1s}
+body.live #replay{opacity:.7;pointer-events:auto}#replay:hover{opacity:1;color:#fff}body.playing #replay{opacity:0;pointer-events:none}
+#hint{position:fixed;z-index:1;left:50%;top:18px;transform:translateX(-50%);margin:0;font-size:12.5px;color:var(--dim);letter-spacing:.02em;opacity:0;transition:opacity 1.2s;pointer-events:none;white-space:nowrap}
+body.live:not(.focused):not(.playing) #hint{opacity:.8;transition-delay:1.2s}
+
+/* the panel */
+#panel{position:fixed;z-index:3;right:var(--gutter);top:50%;transform:translateY(-50%);width:min(380px,38vw);max-height:calc(100vh - 140px);overflow:auto;padding:26px 26px 18px;
+  background:linear-gradient(180deg,rgba(22,20,26,.72),rgba(12,11,15,.78));backdrop-filter:blur(18px) saturate(1.2);-webkit-backdrop-filter:blur(18px) saturate(1.2);
+  border:1px solid var(--line);border-radius:16px;box-shadow:0 30px 80px rgba(0,0,0,.45);scrollbar-width:thin;animation:rise .5s cubic-bezier(.2,.8,.2,1)}
+@keyframes rise{from{opacity:0;transform:translateY(calc(-50% + 12px))}}
 #panel[hidden]{display:none}
-#panel h2{margin:0 0 10px;font-size:1.5rem}#panel p{margin:0 0 16px;color:#d8d0c4}
-#panel a{color:#9ec5ff;margin-right:14px}
-#panel nav{display:flex;gap:8px;margin-top:20px}
-#panel nav button{background:none;border:1px solid rgba(255,255,255,.3);color:#fff;font:inherit;padding:6px 12px;cursor:pointer;border-radius:3px}
-#panel nav button:hover{background:rgba(255,255,255,.12)}#panel #back{flex:1}
-@media (prefers-reduced-motion:reduce){#bang small{animation:none}}
-#panel ul{list-style:none;margin:0 0 14px;padding:0;font-size:14px}#panel ul li{margin:0 0 10px;color:#d8d0c4}
-#panel ul a[data-play]{display:inline-block;margin:0 4px 0 0;padding:2px 8px;border:1px solid #ff8be0;border-radius:3px;color:#ffc6f0;text-decoration:none;font-weight:600}
-#panel ul a[data-play]:hover{background:#ff8be0;color:#1a1020}
-#cab{position:fixed;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;background:rgba(0,0,8,.55)}
-#cab:not([hidden]) .cab-box{animation:camIn .55s cubic-bezier(.2,.8,.2,1)}
-@keyframes camIn{from{transform:scale(.4);opacity:0}}
+#panel .eyebrow{margin:0 0 8px;font-size:11.5px;font-weight:500;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
+#panel h2{margin:0 0 12px;font-size:1.75rem;font-weight:700;letter-spacing:-.01em;line-height:1.15;display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.pill{font-size:11px;font-weight:500;letter-spacing:.06em;text-transform:uppercase;padding:3px 9px;border:1px solid rgba(226,194,122,.5);color:#e8cf95;border-radius:999px}
+#panel p{margin:0 0 16px;color:rgba(236,230,220,.84)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(78px,1fr));gap:1px;margin:4px 0 14px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.stats div{background:rgba(14,13,17,.92);padding:10px 12px}
+.stats dt{font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}
+.stats dd{margin:2px 0 0;font-size:15px;font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap}
+.langs .bar{display:flex;height:6px;border-radius:3px;overflow:hidden;gap:2px}
+.langs .bar i{display:block;min-width:3px}
+#panel .langs p{display:flex;flex-wrap:wrap;gap:4px 12px;margin:8px 0 14px;font-size:12.5px;color:var(--dim)}
+.langs p i{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px}
+#panel .repo{font-size:14px;color:var(--dim)}
+#panel a{color:#c6d6f2;text-decoration:none;border-bottom:1px solid rgba(198,214,242,.3)}#panel a:hover{border-color:currentColor}
+#panel .links a{margin-right:16px}
+#panel .asof{font-size:11.5px;color:rgba(236,230,220,.4);margin:-4px 0 10px}
+.games{list-style:none;margin:0 0 16px;padding:0;display:grid;gap:10px}
+.games li{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:start;padding:12px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.025)}
+.games b{font-weight:600}.games span{display:block;font-size:13.5px;color:rgba(236,230,220,.78)}
+.games small{display:block;margin-top:4px;font-size:12px;color:var(--dim)}
+.play{border:0;border-radius:999px;padding:7px 14px 7px 12px;background:#ece6dc;color:#14110e!important;font-weight:600;font-size:13px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.play::before{content:"";border-style:solid;border-width:5px 0 5px 8px;border-color:transparent transparent transparent currentColor}
+.play:hover{background:#fff}
+#panel nav{display:flex;gap:6px;margin-top:8px;padding-top:14px;border-top:1px solid var(--line)}
+#panel nav button{background:none;border:1px solid var(--line);padding:7px 12px;cursor:pointer;border-radius:999px;font-size:14px}
+#panel nav button:hover{background:rgba(255,255,255,.08)}#panel #back{flex:1}
+body.playing #panel{display:none}
+
+/* the game, pinned over the cabinet's screen */
+#cab{position:fixed;z-index:5;opacity:0;transition:opacity .5s}
+#cab.on{opacity:1}
 #cab[hidden]{display:none}
-.cab-box{display:flex;flex-direction:column;width:min(920px,94vw);height:min(760px,90vh);background:#150f2a;border:3px solid #3b2a78;border-radius:14px 14px 4px 4px;box-shadow:0 0 60px #8f5cff88,inset 0 0 30px #000}
-.cab-marquee{display:flex;justify-content:space-between;align-items:center;padding:10px 16px;background:linear-gradient(#3b1f7a,#1c1038);border-radius:11px 11px 0 0}
-#cab-title{font-size:1.15rem;letter-spacing:.3em;text-transform:uppercase;color:#ffc6f0;text-shadow:0 0 12px #ff5fd2}
-#cab-x{background:none;border:1px solid #ffc6f0;color:#ffc6f0;font:inherit;padding:4px 10px;cursor:pointer;border-radius:3px}
-#cab-x:hover{background:#ffc6f0;color:#1a1020}
-#cab-frame{flex:1;margin:12px;border:6px solid #07040f;border-radius:6px;background:#000;min-height:0}
-body.dotc,body.dotc *{cursor:none!important}
+#cab-frame{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000;border-radius:6px}
+#cab .crt{position:absolute;inset:0;pointer-events:none;border-radius:6px;
+  background:repeating-linear-gradient(0deg,rgba(0,0,0,.16) 0 1px,transparent 1px 3px),radial-gradient(120% 120% at 50% 50%,transparent 60%,rgba(0,0,0,.5) 100%);
+  box-shadow:inset 0 0 40px rgba(0,0,0,.6),0 0 60px rgba(150,180,255,.12)}
+.cab-bar{position:absolute;left:0;right:0;top:calc(100% + 14px);display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:13px}
+#cab-title{letter-spacing:.16em;text-transform:uppercase;font-weight:500;color:var(--dim)}
+#cab-x{background:rgba(10,10,14,.6);border:1px solid var(--line);border-radius:999px;padding:6px 12px;cursor:pointer;backdrop-filter:blur(10px)}
+#cab-x:hover{background:rgba(255,255,255,.12)}
+#cab-x kbd{font:inherit;font-size:11px;opacity:.55;margin-left:6px}
+
+/* phones: the panel is a sheet from the bottom, the index sits under it */
+@media (max-width:760px){
+  #panel{left:10px;right:10px;top:auto;bottom:62px;transform:none;width:auto;max-height:46vh;padding:20px 20px 14px;border-radius:18px;animation:sheet .45s cubic-bezier(.2,.8,.2,1)}
+  @keyframes sheet{from{opacity:0;transform:translateY(16px)}}
+  #panel h2{font-size:1.45rem}
+  #index{max-width:calc(100vw - 20px);bottom:10px}
+  #replay,.sky-priv{display:none}
+  #hint{top:auto;bottom:66px}
+  .cab-bar{top:auto;bottom:calc(100% + 10px)}
+}
+@media (prefers-reduced-motion:reduce){#bang .s{animation:none}#panel{animation:none}#flash.go{animation-duration:.01s}}
+body.focused .lbl.sel{opacity:0}

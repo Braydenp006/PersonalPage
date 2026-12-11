@@ -1,399 +1,487 @@
-// Projects page: a dot you click to set off a big bang, then a guided orbit round a system of planets (one per <li> in #list).
+// Projects page: a small solar system, one world per project, born from a big bang the first time you visit.
+// The <ol id="list"> in projects.html is the data: one <li> per project (see the comment there). Without JS or WebGL
+// that list is shown as a plain page instead.
+//
+// The big bang plays once: after that, coming back to the page opens straight onto the system. ?intro in the address,
+// or the Replay intro button, plays it again. GitHub numbers come from data/github-stats.json (tools/github-stats.sh).
 import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { buildZ420 } from './z420.js';
 import { buildMyPc } from './my-pc.js?v=32';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { buildCabinet } from './arcade-cabinet.js?v=2';
+import * as S from './space-shaders.js?v=2';
 
 const $ = s => document.querySelector(s);
-const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
-const easeInOut = t => t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
-const easeOut = t => 1 - Math.pow(1 - t, 3);
+const span = (t, a, b) => clamp((t - a) / (b - a));
+const easeIO = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+const easeOut = x => 1 - Math.pow(1 - x, 3);
+const lerp = (a, b, t) => a + (b - a) * t;
+const turn = (from, to) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from));   // `to`, unwrapped to the nearest turn from `from`
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-const renderer = new THREE.WebGLRenderer({ canvas: $('#sky'), antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+// ---------- renderer ----------
+const canvas = $('#sky');
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+} catch (e) {
+  document.documentElement.classList.remove('js');   // no WebGL: show the plain list
+  throw e;
+}
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1;
+
 const scene = new THREE.Scene();
-const cam = new THREE.PerspectiveCamera(50, 1, 0.1, 1000);
-const resize = () => { renderer.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); };
-addEventListener('resize', resize); resize();
+const camera = new THREE.PerspectiveCamera(40, 1, .05, 3000);
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), .6, .55, .82);
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
 
-// ---------- helpers ----------
-const glowTex = (() => {
-  const c = document.createElement('canvas'); c.width = c.height = 128;
-  const g = c.getContext('2d'), r = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-  r.addColorStop(0, '#fff'); r.addColorStop(.25, 'rgba(255,255,255,.5)'); r.addColorStop(1, 'rgba(255,255,255,0)');
-  g.fillStyle = r; g.fillRect(0, 0, 128, 128);
-  return new THREE.CanvasTexture(c);
-})();
-const glow = (color, size, opacity = 1) => {
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity }));
-  s.scale.setScalar(size); return s;
-};
-// Surface texture: bands for gas giants, blotches for the rest; seeded so a planet looks the same each load.
-function surface(color, kind, seed) {
-  const c = document.createElement('canvas'); c.width = 256; c.height = 128;
-  const g = c.getContext('2d'); g.fillStyle = color; g.fillRect(0, 0, 256, 128);
-  let s = seed * 9301 + 49297; const rnd = () => (s = (s * 9301 + 49297) % 233280) / 233280;
-  for (let i = 0; i < (kind === 'gas' ? 45 : 170); i++) {
-    const l = rnd() > .5 ? 255 : 0; g.fillStyle = `rgba(${l},${l},${l},${.05 + rnd() * .1})`;
-    if (kind === 'gas') g.fillRect(0, rnd() * 128, 256, 2 + rnd() * 10);
-    else { g.beginPath(); g.arc(rnd() * 256, rnd() * 128, 3 + rnd() * 18, 0, 7); g.fill(); }
-  }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+// The sky is drawn once into a cube map, so its noise isn't worked out again for every pixel of every frame.
+{
+  const skyScene = new THREE.Scene(), sky = new THREE.Mesh(new THREE.SphereGeometry(10, 64, 32), S.skyMaterial());
+  sky.material.uniforms.uReveal.value = 1; skyScene.add(sky);
+  const rt = new THREE.WebGLCubeRenderTarget(1024, { type: THREE.HalfFloatType });
+  new THREE.CubeCamera(.1, 100, rt).update(renderer, skyScene);
+  sky.geometry.dispose(); sky.material.dispose();
+  scene.background = rt.texture; scene.backgroundIntensity = 0;
 }
+const starfield = S.stars(5200, 700, 1400); scene.add(starfield);
+const starU = starfield.material.uniforms;
+starU.uPx.value = renderer.getPixelRatio();
 
-// ---------- the scene ----------
-scene.add(new THREE.AmbientLight(0xffffff, 0.45));
-scene.add(new THREE.PointLight(0xfff0d8, 16, 0, 1));   // the sun, at the origin
-const sun = glow(0xffd9a0, 3); scene.add(sun);
-// The starting star is hand-pixelled: a 48x48 canvas, drawn crisp (nearest-neighbour), shaded like a little sphere (its highlight
-// leans towards the cursor), with a rim that flickers and thin spikes.
-const N = 48, pc = document.createElement('canvas'); pc.width = pc.height = N;
-const pg = pc.getContext('2d'), pixTex = new THREE.CanvasTexture(pc);
-pixTex.magFilter = pixTex.minFilter = THREE.NearestFilter; pixTex.generateMipmaps = false;
-function drawPix(q, lx, ly) {
-  pg.clearRect(0, 0, N, N);
-  const L = new THREE.Vector3(lx, ly, .8).normalize(), B = .6;
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-    const dx = (x - N / 2 + .5) / (N / 2), dy = (y - N / 2 + .5) / (N / 2), d = Math.hypot(dx, dy), r = (((x * 73856093) ^ (y * 19349663) ^ (q * 83492791)) >>> 0) % 100 / 100;
-    let c = null;
-    if (d < B) {
-      const nx = dx / B, ny = dy / B, nz = Math.sqrt(1 - nx * nx - ny * ny), t = Math.max(0, nx * L.x + ny * L.y + nz * L.z) * .85 * Math.pow(nz, .3) + .15 + (r - .5) * .1;
-      c = t > .8 ? '#fffbe8' : t > .62 ? '#ffe48a' : t > .45 ? '#ffb050' : t > .3 ? '#f27a2a' : '#b8431c';
-    } else if (d < B + .18 && r < .6 * (1 - (d - B) / .18)) c = r < .25 ? '#ff9f45' : '#c4582a';
-    else if ((Math.abs(dx) < .035 || Math.abs(dy) < .035) && d < .95 && r < 1.1 - d) c = '#ffd9a0';
-    if (c) { pg.fillStyle = c; pg.fillRect(x, y, 1, 1); }
-  }
-  pixTex.needsUpdate = true;
-}
-const pix = new THREE.Sprite(new THREE.SpriteMaterial({ map: pixTex, transparent: true, depthWrite: false })); pix.scale.setScalar(2.2); scene.add(pix);
-let pixQ = -1;
-// The cursor is the second particle: a small pixel star that follows the pointer; when it touches the big one, that sets the bang off.
-const cc = document.createElement('canvas'); cc.width = cc.height = 16; const cg = cc.getContext('2d');
-for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
-  const d = Math.hypot(x - 7.5, y - 7.5), col = d < 2.2 ? '#ffffff' : d < 4 ? '#7fe8ff' : d < 6 && (x + y) % 2 ? '#3a7fff' : null;
-  if (col) { cg.fillStyle = col; cg.fillRect(x, y, 1, 1); }
-}
-const curTex = new THREE.CanvasTexture(cc); curTex.magFilter = curTex.minFilter = THREE.NearestFilter; curTex.generateMipmaps = false;
-const cur = new THREE.Sprite(new THREE.SpriteMaterial({ map: curTex, transparent: true, depthWrite: false })); cur.scale.setScalar(.34); cur.visible = false; scene.add(cur);
-const curGlow = glow(0x5fb8ff, 3.2, .6); cur.add(curGlow);
-const ptr = { x: 0, y: 0, seen: false }, plane = new THREE.Plane(), camDir = new THREE.Vector3(), hitP = new THREE.Vector3();
-document.body.classList.add('dotc');   // hide the real cursor: the particle stands in for it
-// Expanding ring, used for the big shockwave.
-const waveTex = (() => {
-  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
-  const r = g.createRadialGradient(64, 64, 50, 64, 64, 64); r.addColorStop(0, 'rgba(255,255,255,0)'); r.addColorStop(.7, 'rgba(255,255,255,.9)'); r.addColorStop(1, 'rgba(255,255,255,0)');
-  g.fillStyle = r; g.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c);
-})();
-const wave = c => new THREE.Sprite(new THREE.SpriteMaterial({ map: waveTex, color: c, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0 }));
-const bigWave = wave(0xffe6b0); scene.add(bigWave);
-// The afterglow of the bang: a blinding lilac core, a horizontal lens streak, purple nebula clouds and tiny galaxies.
-// All additive sprites; they dim as the camera pulls away (see `afterglow` in the loop).
-const cloudTex = (() => {
-  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
-  for (let i = 0; i < 70; i++) {
-    const x = 128 + (Math.random() - .5) * 150, y = 128 + (Math.random() - .5) * 150, r = 20 + Math.random() * 50, q = g.createRadialGradient(x, y, 0, x, y, r);
-    q.addColorStop(0, `rgba(255,255,255,${.05 + Math.random() * .1})`); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 256, 256);
-  }
-  return new THREE.CanvasTexture(c);
-})();
-const afterglow = new THREE.Group(); afterglow.visible = false; scene.add(afterglow);
-const AG = [];   // [sprite, base opacity]
-const ag = (map, color, pos, sx, sy, op, rot = 0) => {
-  const m = new THREE.Sprite(new THREE.SpriteMaterial({ map, color, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0, rotation: rot }));
-  m.position.copy(pos); m.scale.set(sx, sy, 1); afterglow.add(m); AG.push([m, op]); return m;
-};
-const O = new THREE.Vector3(), flare = ag(glowTex, 0xd9c2ff, O, 22, 22, 1), streak = ag(glowTex, 0xc9a8ff, O, 120, 2.4, 1), streak2 = ag(glowTex, 0xffffff, O, 60, .8, 1);
-const hot = ag(glowTex, 0xffffff, O, 9, 9, 1);
-const hues = [0x9a5cff, 0xc26bd8, 0x6f6ad8, 0xd078b8];
-for (let i = 0; i < 16; i++) ag(cloudTex, hues[i % 4], new THREE.Vector3().randomDirection().multiplyScalar(4 + Math.random() * 26), 14 + Math.random() * 22, 14 + Math.random() * 22, .35, Math.random() * 6.3);
-for (let i = 0; i < 28; i++) ag(glowTex, [0xffc38a, 0xffffff, 0xbcd6ff][i % 3], new THREE.Vector3().randomDirection().multiplyScalar(8 + Math.random() * 40), .8 + Math.random() * 1.6, .3 + Math.random() * .6, .9, Math.random() * 3.14);
-const core = new THREE.Mesh(new THREE.SphereGeometry(.5, 24, 16), new THREE.MeshBasicMaterial({ color: 0xfff4e0 })); scene.add(core);
+// ---------- the sun ----------
+const SUN_R = 2.1;
+const sun = new THREE.Mesh(new THREE.SphereGeometry(SUN_R, 96, 64), S.sunMaterial());
+const corona = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), S.coronaMaterial());
+corona.scale.setScalar(SUN_R * 9); corona.renderOrder = -1;
+const sunGroup = new THREE.Group(); sunGroup.add(corona, sun); scene.add(sunGroup);
+scene.add(new THREE.PointLight(0xfff1e0, 3.6, 0, 0));   // lights the models (head, Z420, PC, cabinet); the worlds light themselves
+scene.add(new THREE.AmbientLight(0x9aa2c0, .55));
 
-// Background stars (fade in with the bang) and the blast debris (flies out, then drifts to a stop as dust).
-function points(n, spread, size, atten, opacity) {
-  const pos = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) {
-    const v = new THREE.Vector3().randomDirection().multiplyScalar(spread[0] + Math.random() * (spread[1] - spread[0]));
-    pos.set([v.x, v.y, v.z], i * 3);
-  }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  const m = new THREE.PointsMaterial({ size, sizeAttenuation: atten, color: 0xffffff, map: glowTex, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending });
-  const p = new THREE.Points(g, m); scene.add(p); return p;
-}
-const stars = points(2500, [150, 400], 4, false, 0);
-const DUST_N = 2500;
-const dust = points(DUST_N, [0, 0.01], .5, true, 0);
-const dustV = Array.from({ length: DUST_N }, () => new THREE.Vector3().randomDirection().multiplyScalar(15 + Math.random() * 45));
-
-// The Arcade planet IS this cabinet (boxes), floating and turning like any planet. Front faces +z; about 2.1 units tall before scaling.
-function cabinet(h) {
-  const g = new THREE.Group(), dark = new THREE.MeshStandardMaterial({ color: 0x241a4a, roughness: .6 });
-  const box = (w, hh, d, x, y, z, mat, rx = 0) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, hh, d), mat); m.position.set(x, y, z); m.rotation.x = rx; g.add(m); return m; };
-  const sc = document.createElement('canvas'); sc.width = 64; sc.height = 48; const x = sc.getContext('2d');
-  x.fillStyle = '#05040f'; x.fillRect(0, 0, 64, 48);
-  x.fillStyle = '#fff'; for (let i = 0; i < 24; i++) x.fillRect((i * 37) % 64, (i * 23) % 48, 1, 1);
-  x.fillStyle = '#7fe8ff'; x.fillRect(30, 38, 4, 3); x.fillRect(31, 35, 2, 3);                  // the ship
-  x.fillStyle = '#ff9f5a'; x.fillRect(12, 10, 6, 6); x.fillRect(44, 18, 5, 5); x.fillRect(26, 6, 4, 4);   // meteors
-  const st = new THREE.CanvasTexture(sc); st.magFilter = st.minFilter = THREE.NearestFilter; st.colorSpace = THREE.SRGBColorSpace;
-  box(1, 1, .9, 0, .5, 0, dark);                                                                   // lower body
-  box(1.04, .12, .5, 0, 1.04, .42, new THREE.MeshStandardMaterial({ color: 0x3a2f7a }), -.28);     // control panel
-  box(1, .95, .55, 0, 1.5, -.12, dark);                                                            // screen housing
-  const scr = new THREE.Mesh(new THREE.PlaneGeometry(.84, .66), new THREE.MeshBasicMaterial({ map: st }));
-  scr.position.set(0, 1.5, .17); scr.rotation.x = -.12; g.add(scr); g.userData.screen = scr;
-  box(1.06, .24, .6, 0, 2.08, -.1, new THREE.MeshBasicMaterial({ color: 0xff5fd2 }));              // glowing marquee
-  const stick = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, .22), dark); stick.position.set(-.22, 1.17, .45); g.add(stick);
-  const ball = new THREE.Mesh(new THREE.SphereGeometry(.07, 12, 8), new THREE.MeshStandardMaterial({ color: 0xff3a3a })); ball.position.set(-.22, 1.3, .45); g.add(ball);
-  [.12, .3].forEach(bx => { const b = new THREE.Mesh(new THREE.SphereGeometry(.055, 10, 8), new THREE.MeshStandardMaterial({ color: 0xffe14a })); b.position.set(bx, 1.1, .46); g.add(b); });
-  const sg = glow(0x7fe8ff, 2.2, .45); sg.position.set(0, 1.5, .5); g.add(sg);
-  g.scale.setScalar(h / 2.2); return g;
-}
-
-// Phisher is a literal fish, nose towards +x with its flank to +z, plus the hook it has been caught on. `tail` is what wags.
-function fish(size, color) {
-  const g = new THREE.Group(), c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
-  const grad = x.createLinearGradient(0, 0, 0, 64); grad.addColorStop(0, '#7a1f18'); grad.addColorStop(.5, color); grad.addColorStop(1, '#ffe2cf');
-  x.fillStyle = grad; x.fillRect(0, 0, 64, 64); x.strokeStyle = 'rgba(0,0,0,.18)';
-  for (let r = 0; r < 8; r++) for (let q = 0; q < 8; q++) { x.beginPath(); x.arc(q * 8 + (r % 2) * 4, r * 8 + 8, 5, Math.PI, 0); x.stroke(); }   // scales
-  const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace;
-  const skin = new THREE.MeshStandardMaterial({ map: tx, roughness: .45 }), fin = new THREE.MeshStandardMaterial({ color: 0xc23a2a, roughness: .6, side: THREE.DoubleSide });
-  const part = (geo, mat, pos, sc, rot = [0, 0, 0]) => { const m = new THREE.Mesh(geo, mat); m.position.set(...pos.map(p => p * size)); m.scale.set(...sc); m.rotation.set(...rot); g.add(m); return m; };
-  part(new THREE.SphereGeometry(size, 40, 28), skin, [0, 0, 0], [1.3, .75, .45]);                                   // body
-  const tail = new THREE.Group(); tail.position.x = -1.2 * size; g.add(tail);
-  const t = new THREE.Mesh(new THREE.ConeGeometry(.8 * size, 1.1 * size, 4), fin); t.rotation.z = -Math.PI / 2; t.position.x = -.5 * size; t.scale.set(1, 1, .25); tail.add(t);   // tail fin
-  part(new THREE.ConeGeometry(.45 * size, .8 * size, 4), fin, [-.1, .72, 0], [1, 1, .2], [0, 0, -.25]);               // dorsal fin
-  part(new THREE.ConeGeometry(.25 * size, .6 * size, 4), fin, [.2, -.5, .3], [1, 1, .2], [0, 0, Math.PI + .5]);       // belly fin
-  part(new THREE.ConeGeometry(.28 * size, .6 * size, 4), fin, [.1, -.1, .42], [1, 1, .2], [0, 0, Math.PI / 2 + .6]);  // flank fin
-  part(new THREE.SphereGeometry(.17 * size, 16, 12), new THREE.MeshStandardMaterial({ color: 0xffffff }), [.78, .18, .36], [1, 1, 1]);   // eye
-  part(new THREE.SphereGeometry(.09 * size, 12, 8), new THREE.MeshBasicMaterial({ color: 0x000000 }), [.82, .18, .47], [1, 1, 1]);
-  part(new THREE.TorusGeometry(.3 * size, .035 * size, 8, 24, Math.PI * 1.4), new THREE.MeshStandardMaterial({ color: 0xcfd4dc, metalness: .8, roughness: .3 }), [1.45, -.05, 0], [1, 1, 1], [0, 0, Math.PI * .4]);   // the hook
-  g.userData.tail = tail; return g;
-}
-
-// God's hand: a flattened-sphere palm, four fingers and a thumb (capsule chains) curled round a ball 1.5 units across, ball centre at (0,-1.9,0).
-function godHand() {
-  const g = new THREE.Group(), mat = new THREE.MeshStandardMaterial({ color: 0xf3d9b8, roughness: .55, emissive: 0x7a5528, emissiveIntensity: .7 });
-  const V = (x, y, z) => new THREE.Vector3(x, y, z), up = V(0, 1, 0);
-  const add = m => { g.add(m); return m; };
-  const limb = (a, b, r) => {
-    const d = b.clone().sub(a), L = d.length(), m = add(new THREE.Mesh(new THREE.CapsuleGeometry(r, Math.max(L - 2 * r, .01), 6, 12), mat));
-    m.position.copy(a).add(b).multiplyScalar(.5); m.quaternion.setFromUnitVectors(up, d.normalize());
-  };
-  const chain = (pts, rs) => pts.slice(1).forEach((p, i) => limb(pts[i], p, rs[i]));
-  add(new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), mat)).scale.set(1.75, .55, 1.75);   // palm
-  [[-1.2, .9], [-.4, 1.05], [.4, 1], [1.2, .8]].forEach(([x, l]) => chain([V(x, -.1, 1.45), V(x, -1.3 * l, 1.9), V(x, -2.3 * l, 1.65), V(x, -2.9 * l, 1.35)], [.3, .27, .24]));
-  chain([V(.6, -.1, -1.4), V(.5, -1.2, -1.9), V(.3, -2.3, -1.6), V(.1, -2.8, -1.3)], [.36, .32, .28]);   // thumb, opposite the fingers
-  limb(V(0, .2, -.8), V(0, 60, -.8), 1.05);                                                                 // forearm, off the top of the screen
-  limb(V(0, 7, -.8), V(0, 60, -.8), 1.5);                                                                   // sleeve
-  const halo = glow(0xffe2a8, 12, .5); add(halo);
-  const beam = glow(0xffe2a8, 1, .25); beam.scale.set(10, 80, 1); beam.position.y = 38; add(beam);
-  g.rotation.y = .9; g.visible = false; scene.add(g); return g;
-}
-
-// One planet per list item.
+// ---------- the worlds, one per <li> ----------
 const items = [...document.querySelectorAll('#list > li')];
-const labels = $('#labels');
+const labels = $('#labels'), index = $('#index');
+const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
+const SUNPOS = new THREE.Vector3();
+const shaded = [];   // every material with a uSun / uTime uniform
+
+const sphere = (size, mat, seg = 64) => new THREE.Mesh(new THREE.SphereGeometry(size, seg, seg / 2), mat);
+function fit(obj, size) {   // centre a model and scale it to fit a ball of radius `size`
+  const sp = new THREE.Box3().setFromObject(obj).getBoundingSphere(new THREE.Sphere()), g = new THREE.Group();
+  obj.position.sub(sp.center); g.add(obj); g.scale.setScalar(size / sp.radius); return g;
+}
+function world(kind, color, size, seed) {
+  const mat = S.planetMaterial({ color, kind: S.KIND[kind], seed }); shaded.push(mat);
+  const m = sphere(size, mat);
+  const air = { rock: .55, gas: .9, ice: .8, ocean: 1.3, terminal: .7, paper: .6 }[kind];
+  const atm = sphere(size * 1.07, S.atmosphereMaterial(kind === 'ocean' ? '#7fb6ff' : color, air)); shaded.push(atm.material);
+  m.add(atm); return m;
+}
+function dotTex() {
+  const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
+  const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, '#fff'); r.addColorStop(.25, 'rgba(255,255,255,.5)'); r.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c);
+}
+
 const planets = items.map((li, i) => {
-  const color = li.dataset.c, size = +li.dataset.s, kind = li.dataset.k;
-  const god = li.hasAttribute('data-hand'), hand = god ? godHand() : null;
-  if (god) hand.scale.setScalar(size / 1.5);
-  const R = 8 + i * 1.9, pivot = new THREE.Group();
-  pivot.rotation.x = (Math.sin(i * 7.3)) * .22; pivot.rotation.z = Math.cos(i * 3.1) * .12;   // tilted, so the system is properly 3D
-  const mesh = new THREE.Mesh(new THREE.SphereGeometry(size, 40, 28),
-    new THREE.MeshStandardMaterial({ map: surface(color, kind, i + 1), roughness: .85, metalness: 0, visible: !['arcade', 'model', 'pc', 'fish', 'server'].includes(kind) }));   // those five draw their own model; the sphere is just the click target
-  mesh.add(glow(color, size * 3.4, .3));
-  let cab = null;
-  if (kind === 'arcade') { cab = cabinet(size * 2.1); cab.position.y = -size * 1.05; mesh.add(cab); }
-  let faceOff = 0, tail = null;
-  if (kind === 'fish') { cab = fish(size, color); tail = cab.userData.tail; cab.scale.setScalar(.8); mesh.add(cab); }
-  if (kind === 'server') {   // my Z420 (js/z420.js, the How it runs model) with its side panel off so the insides show; that open side faces the camera when picked
+  const d = li.dataset, color = d.c, size = +d.s, kind = d.k;
+  const R = 6 + i * 2.45, pivot = new THREE.Group();
+  pivot.rotation.x = Math.sin(i * 7.3) * .035; pivot.rotation.z = Math.cos(i * 3.1) * .03;   // a slightly uneven plane, so it reads as 3D
+  const body = new THREE.Group(); pivot.add(body);
+  const hit = sphere(size * 1.25, new THREE.MeshBasicMaterial({ visible: false }), 16); body.add(hit);   // the click target
+  const p = { li, i, kind, size, R, pivot, body, hit, a: i * 2.39996 + .4, w: .95 * Math.pow(R, -1.5), spin: .08 + (i % 3) * .03,
+    face: null, faceOff: 0, mats: [], hover: 0, pos: new THREE.Vector3(), name: li.querySelector('h2').textContent.trim() };
+  const add = m => { body.add(m); m.traverse(o => o.material?.uniforms?.uFade && p.mats.push(o.material)); return m; };
+
+  if (S.KIND[kind] !== undefined) p.globe = add(world(kind, color, size, i * 3.7));
+  if (kind === 'paper') {   // Styli: a page of a planet, with a ring of ruled lines
+    const ring = new THREE.Mesh(new THREE.RingGeometry(size * 1.45, size * 2.35, 160, 1), S.ringMaterial('#e8dcc4', size * 1.45, size * 2.35));
+    ring.rotation.x = -Math.PI / 2 + .42; ring.rotation.y = .18; body.add(ring);
+    ring.material.uniforms.uR.value = size; p.ring = ring; p.mats.push(ring.material); shaded.push(ring.material);
+  }
+  if (kind === 'binary') {   // handoff: two worlds passing work back and forth. The warm one writes the brief, the cool one does the work.
+    const pair = new THREE.Group(); body.add(pair); p.pair = pair;
+    const a = world('rock', '#d9a46c', size * .5, 11), b = world('ice', '#8fb0d6', size * .38, 23);
+    a.position.x = -size * .62; b.position.x = size * .78; pair.add(a, b);
+    p.mats.push(a.material, a.children[0].material, b.material, b.children[0].material);
+    const packet = new THREE.Sprite(new THREE.SpriteMaterial({ map: dotTex(), color: new THREE.Color(3, 2.6, 2), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+    packet.scale.setScalar(size * .28); pair.add(packet); p.packet = packet; p.ends = [a, b];
+  }
+  if (kind === 'model') new GLTFLoader().load(d.model, ({ scene: m }) => {
+    p.face = add(fit(m, size)); p.full = true;
+  }, undefined, () => { p.globe = add(world('rock', color, size, i)); });   // the model didn't load: a plain world instead
+  if (kind === 'server') {   // my Z420 (js/z420.js) with its side panel off, open side to the camera
     const z = new THREE.Group(), { hinge } = buildZ420(z); hinge.parent && hinge.parent.remove(hinge);
-    const box = new THREE.Box3().setFromObject(z), d = box.getSize(new THREE.Vector3());
-    z.position.sub(box.getCenter(new THREE.Vector3()));
-    cab = new THREE.Group(); cab.add(z); cab.scale.setScalar(size * 2.4 / Math.max(d.x, d.y, d.z)); mesh.add(cab); faceOff = Math.PI / 2;
+    p.face = add(fit(z, size * 1.15)); p.faceOff = Math.PI / 2;
   }
-  if (kind === 'pc') {   // my own PC (js/my-pc.js, the Other work page's build) is the planet: centred, fitted to the planet's size, glass side to the camera when picked
-    const pc = buildMyPc(renderer), box = new THREE.Box3().setFromObject(pc);
-    pc.traverse(o => { if (o.isPointLight) o.intensity = 0; });   // its inner lights are tuned for the Other work page's scale
-    pc.position.sub(box.getCenter(new THREE.Vector3()));
-    cab = new THREE.Group(); cab.add(pc); cab.scale.setScalar(size * 2.1 / box.getSize(new THREE.Vector3()).y); mesh.add(cab); faceOff = Math.PI / 2;
+  if (kind === 'pc') {   // my own PC (js/my-pc.js), glass side to the camera
+    const pc = buildMyPc(renderer); pc.traverse(o => { if (o.isPointLight) o.intensity = 0; });   // its inner lights suit the Other work page's scale
+    p.face = add(fit(pc, size * 1.15)); p.faceOff = Math.PI / 2;
   }
-  if (kind === 'model') new GLTFLoader().load(li.dataset.model, ({ scene: m }) => {   // fitted to a ball of radius `size`
-    const sp = new THREE.Box3().setFromObject(m).getBoundingSphere(new THREE.Sphere()), w = new THREE.Group();
-    m.position.sub(sp.center); w.add(m); w.scale.setScalar(size / sp.radius); mesh.add(w); mesh.userData.head = w;
-  }, undefined, () => { mesh.material.visible = true; });   // model failed to load: show a plain planet instead
-  if (kind === 'ring') {
-    const ring = new THREE.Mesh(new THREE.RingGeometry(size * 1.5, size * 2.3, 64), new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, transparent: true, opacity: .5 }));
-    ring.rotation.x = Math.PI / 2 - .35; mesh.add(ring);
+  if (kind === 'arcade') {   // the cabinet, playing Meteor Shower to itself
+    const cab = buildCabinet(size * 2.1); cab.position.y = -size * 1.05;
+    const g = new THREE.Group(); g.add(cab); p.face = add(g); p.cab = cab; p.screen = cab.userData.screen;
   }
-  const orbit = new THREE.Line(new THREE.BufferGeometry().setFromPoints(Array.from({ length: 129 }, (_, k) => new THREE.Vector3(Math.cos(k / 128 * 6.2832) * R, 0, Math.sin(k / 128 * 6.2832) * R))),
-    new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: .1 }));
-  pivot.add(orbit, mesh); pivot.visible = false; scene.add(pivot);
-  const lbl = document.createElement('button'); lbl.type = 'button'; lbl.className = 'lbl'; lbl.textContent = li.querySelector('h2').textContent;
-  lbl.addEventListener('click', () => focus(i)); labels.append(lbl);
-  return { tail, faceOff, cab, screen: cab && cab.userData.screen, face: 0, god, hand, placed: !god, mesh, pivot, orbit, delay: i * .17, R, size, a: i * 2.4, w: 1.1 * Math.pow(R, -1.5), lbl, pos: new THREE.Vector3() };
+
+  p.orbit = S.orbitLine(R, color); pivot.add(p.orbit);
+  scene.add(pivot);
+
+  const hov = el => { el.addEventListener('click', () => focus(i)); el.addEventListener('pointerenter', () => hoverTo(i)); el.addEventListener('pointerleave', () => hoverTo(-1)); return el; };
+  const lbl = document.createElement('button'); lbl.type = 'button'; lbl.className = 'lbl'; lbl.tabIndex = -1; lbl.setAttribute('aria-hidden', 'true');
+  lbl.textContent = p.name; labels.append(hov(lbl)); p.lbl = lbl;
+  const btn = document.createElement('button'); btn.type = 'button'; btn.innerHTML = `<b>${String(i + 1).padStart(2, '0')}</b> `; btn.append(p.name);
+  index.append(hov(btn)); p.btn = btn;
+  return p;
 });
+for (const m of shaded) if (m.uniforms.uSun) m.uniforms.uSun.value = SUNPOS;
+
+// ---------- the big bang's pieces (removed once it's over) ----------
+const seed = new THREE.Sprite(new THREE.SpriteMaterial({ map: dotTex(), color: new THREE.Color(5, 4.4, 6), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+seed.scale.setScalar(.9); scene.add(seed);
+const shock = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), S.shockMaterial()); shock.scale.setScalar(70); shock.visible = false; scene.add(shock);
+const debris = (() => {   // matter flung out, most of it into the plane where the worlds will form
+  const n = 3200, dir = new Float32Array(n * 3), sp = new Float32Array(n), col = new Float32Array(n * 3);
+  for (let k = 0; k < n; k++) {
+    const v = new THREE.Vector3().randomDirection(); if (Math.random() < .75) v.y *= .08; v.normalize();
+    dir.set([v.x, v.y, v.z], k * 3); sp[k] = .25 + Math.pow(Math.random(), .6) * .9;
+    const c = new THREE.Color().setHSL(lerp(.07, .78, Math.random() ** 1.5), .7, .7); col.set([c.r, c.g, c.b], k * 3);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('dir', new THREE.BufferAttribute(dir, 3));
+  g.setAttribute('sp', new THREE.BufferAttribute(sp, 1)); g.setAttribute('col', new THREE.BufferAttribute(col, 3));
+  const m = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uT: { value: 0 }, uPx: { value: renderer.getPixelRatio() } },
+    vertexShader: `attribute vec3 dir; attribute float sp; attribute vec3 col; uniform float uT, uPx; varying vec3 vC; varying float vA;
+      void main(){ float r = 46. * sp * (1. - exp(-uT*1.7)); vec3 p = dir * r;
+        float a = atan(p.z, p.x) + uT * .5 / (1. + r*.08); float rr = length(p.xz); p.xz = vec2(cos(a), sin(a)) * rr;   // a slow swirl
+        vC = mix(vec3(2.4,2.,1.7), col, smoothstep(0.,1.2,uT)); vA = smoothstep(0.,.04,uT) * exp(-uT*.55);
+        vec4 mv = modelViewMatrix * vec4(p,1.); gl_PointSize = uPx * (1.4 + 3.*exp(-uT*2.)) * clamp(30./-mv.z, .6, 3.); gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `varying vec3 vC; varying float vA; void main(){ float r = length(gl_PointCoord-.5); gl_FragColor = vec4(vC * exp(-r*r*18.) * vA, 1.); }`,
+  });
+  const pts = new THREE.Points(g, m); pts.frustumCulled = false; pts.visible = false; scene.add(pts); return pts;
+})();
+
+// ---------- GitHub numbers ----------
+let stats = null;
+const MONTH = d => new Date(d).toLocaleDateString('en-CA', { month: 'short', year: 'numeric', timeZone: 'UTC' });
+const DAY = d => new Date(d).toLocaleDateString('en-CA', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+const LANG = { Python: '#8fb0d6', Go: '#7fc3c0', Kotlin: '#b49ad6', JavaScript: '#e2c27a', Shell: '#9fbf8f', HTML: '#d69a86', CSS: '#8a8fd0', Java: '#c9a27a', 'C++': '#c48aa8', Dockerfile: '#6f8fae', Makefile: '#9a9a8a' };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const repoStats = id => stats?.repos?.[id];
+function langBar(langs) {
+  const tot = Object.values(langs).reduce((a, b) => a + b, 0); if (!tot) return '';
+  const main = Object.entries(langs).sort((a, b) => b[1] - a[1]).filter(([, v]) => v / tot >= .02).slice(0, 4);
+  const other = tot - main.reduce((a, [, v]) => a + v, 0);
+  const seg = [...main.map(([k, v]) => [k, v, LANG[k] || '#8a8798']), ...(other > 0 ? [['Other', other, '#4a4a55']] : [])];
+  return `<div class="langs"><div class="bar">${seg.map(([k, v, c]) => `<i style="flex:${v};background:${c}"></i>`).join('')}</div>
+    <p>${seg.map(([k, v, c]) => `<span><i style="background:${c}"></i>${esc(k)} ${Math.max(1, Math.round(v / tot * 100))}%</span>`).join('')}</p></div>`;
+}
+function statBlock(id, link) {
+  const s = repoStats(id); if (!s) return '';
+  const cells = [['Commits', s.commits], ['Started', MONTH(s.created)], ['Last push', DAY(s.pushed)]];
+  if (s.stars > 0) cells.push(['Stars', s.stars]);
+  const repo = s.private ? '<p class="repo">Private repo</p>'
+    : link ? `<p class="repo"><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(id.split('/')[1])} on GitHub ↗</a></p>` : '';
+  return `<dl class="stats">${cells.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>${langBar(s.languages || {})}${repo}`;
+}
+
+// ---------- the panel ----------
+const panel = $('#panel'), body = $('#panel-body');
+function fillPanel(i) {
+  const li = items[i], d = li.dataset;
+  const parts = [`<p class="eyebrow">${String(i + 1).padStart(2, '0')} / ${String(items.length).padStart(2, '0')}${d.tag ? ' · ' + esc(d.tag) : ''}</p>`,
+    `<h2>${esc(planets[i].name)}${d.status ? ` <span class="pill">${esc(d.status)}</span>` : ''}</h2>`];
+  for (const el of li.children) {
+    if (el.tagName === 'P') parts.push(`<p>${el.innerHTML}</p>`);
+    if (el.tagName === 'UL') {   // the Arcade's games, each with a Play button
+      parts.push('<ul class="games">' + [...el.children].map(g => {
+        const play = g.querySelector('[data-play]'), src = g.querySelector('a:not([data-play])'), s = repoStats(g.dataset.repo);
+        const meta = s ? [Object.entries(s.languages || {}).sort((a, b) => b[1] - a[1])[0]?.[0], `${s.commits} commit${s.commits === 1 ? '' : 's'}`, MONTH(s.created)].filter(Boolean).join(' · ') : '';
+        return `<li><button type="button" class="play" data-href="${esc(play.getAttribute('href'))}" data-title="${esc(play.textContent)}" aria-label="Play ${esc(play.textContent)}">Play</button>
+          <div><b>${esc(play.textContent)}</b> <span>${esc(g.dataset.about || '')}</span>
+          <small>${esc(meta)}${src ? `${meta ? ' · ' : ''}<a href="${esc(src.href)}" target="_blank" rel="noopener">Source ↗</a>` : ''}</small></div></li>`;
+      }).join('') + '</ul>');
+    }
+  }
+  const links = [...li.querySelectorAll(':scope > a')];
+  const gh = links.some(a => a.hostname === 'github.com');
+  if (d.repo) parts.push(statBlock(d.repo, gh));
+  const rest = links.filter(a => a.hostname !== 'github.com');
+  if (rest.length) parts.push(`<p class="links">${rest.map(a => `<a href="${esc(a.getAttribute('href'))}">${esc(a.textContent)} →</a>`).join('')}</p>`);
+  if ((d.repo || li.querySelector('[data-repo]')) && stats?.generated) parts.push(`<p class="asof">GitHub numbers as of ${DAY(stats.generated)}</p>`);
+  body.innerHTML = parts.join('');
+  body.querySelectorAll('.play').forEach(b => b.addEventListener('click', () => play(b.dataset.href, b.dataset.title)));
+}
 
 // ---------- state ----------
-let zoomed = false, phase = 'dot', t0 = 0, sel = -1, hover = -1, ang = .6, el = .45, mx = 0, my = 0;
-const camPos = new THREE.Vector3(0, 1.2, 6), camLook = new THREE.Vector3();
-const want = new THREE.Vector3(), wantLook = new THREE.Vector3();
+let phase = 'gate', T = 0, sel = -1, hover = -1, view = 'overview', timeScale = 1, sysTime = 0;
+const cam = { tgt: new THREE.Vector3(), yaw: -.9, pitch: .12, dist: 9, off: 0, offY: 0 };
+const want = { tgt: new THREE.Vector3(), yaw: .35, pitch: .42, dist: 60, off: 0, offY: 0 };
+let userYaw = .35, userPitch = .42, zoom = 1;
+const mouse = new THREE.Vector2(9, 9);
+
+fetch('data/github-stats.json').then(r => r.ok ? r.json() : null).then(j => { stats = j; if (sel >= 0) fillPanel(sel); }).catch(() => {});
+
+function overviewDist() {
+  const a = innerWidth / innerHeight, half = Math.tan(THREE.MathUtils.degToRad(20));
+  return a >= 1 ? 39 / (half * Math.min(a, 1.9)) : 26 / (half * Math.max(a, .5));   // tall screens: the outer worlds may run off the sides
+}
+function seen() { try { return localStorage.getItem('bp-projects-bang') === '1' && !new URLSearchParams(location.search).has('intro'); } catch { return false; } }
+function remember() { try { localStorage.setItem('bp-projects-bang', '1'); } catch {} }
+
+function hoverTo(i) {
+  hover = i; canvas.style.cursor = i >= 0 ? 'pointer' : '';
+  planets.forEach((p, k) => { p.lbl.classList.toggle('hot', k === i); p.btn.classList.toggle('hot', k === i); });
+}
+function focus(i) {
+  if (phase !== 'live') return;
+  if (view === 'arcade') leaveArcade(true);
+  i = (i + planets.length) % planets.length;
+  sel = i; view = 'focus'; fillPanel(i); panel.hidden = false; panel.scrollTop = 0;
+  document.body.classList.add('focused');
+  planets.forEach((p, k) => { p.lbl.classList.toggle('sel', k === i); p.btn.classList.toggle('sel', k === i); p.btn.setAttribute('aria-current', k === i ? 'true' : 'false'); });
+  // look at it from its sunny side, a little way round from the line to the sun
+  const pos = planets[i].pos;
+  userYaw = turn(cam.yaw, Math.atan2(-pos.x, -pos.z) + .55); userPitch = .22; zoom = 1;
+  planets[i].btn.scrollIntoView({ block: 'nearest', inline: 'center', behavior: calm ? 'auto' : 'smooth' });
+}
+function overview() {
+  if (view === 'arcade') leaveArcade(true);
+  sel = -1; view = 'overview'; panel.hidden = true; document.body.classList.remove('focused'); userPitch = .42; zoom = 1;
+  planets.forEach(p => { p.lbl.classList.remove('sel'); p.btn.classList.remove('sel'); p.btn.setAttribute('aria-current', 'false'); });
+}
+$('#back').addEventListener('click', overview);
+$('#prev').addEventListener('click', () => focus(sel - 1));
+$('#next').addEventListener('click', () => focus(sel + 1));
+
+// ---------- the arcade: fly into the cabinet's screen and play the real game there ----------
+const cab = $('#cab'), frame = $('#cab-frame'), cabTitle = $('#cab-title');
+const arcadeWorld = planets.find(q => q.screen);
+let arcadeAt = 0, arcadeHref = '';
+function play(href, title) {
+  if (!arcadeWorld) { location.href = href; return; }
+  if (sel !== arcadeWorld.i) focus(arcadeWorld.i);
+  view = 'arcade'; arcadeAt = performance.now(); arcadeHref = href; cabTitle.textContent = title;
+  panel.hidden = true; document.body.classList.add('playing');
+}
+function leaveArcade(quiet) {
+  cab.hidden = true; cab.classList.remove('on'); frame.src = 'about:blank';
+  document.body.classList.remove('playing');
+  if (!quiet) { view = 'focus'; panel.hidden = false; $('#back').focus(); }
+}
+$('#cab-x').addEventListener('click', () => leaveArcade());
+frame.addEventListener('load', () => {   // the games are on this site, so Esc inside one can still leave the machine
+  try { frame.contentWindow.addEventListener('keydown', e => { if (e.key === 'Escape' && view === 'arcade') leaveArcade(); }); } catch {}
+});
+const corners = [[-.28, -.28], [.28, -.28], [.28, .28], [-.28, .28]].map(() => new THREE.Vector3());
+function pinScreen() {   // put the game's frame exactly over the cabinet's screen
+  const s = arcadeWorld.screen; s.updateWorldMatrix(true, false);
+  [[-.28, -.28], [.28, -.28], [.28, .28], [-.28, .28]].forEach(([x, y], k) => corners[k].set(x, y, 0).applyMatrix4(s.matrixWorld).project(camera));
+  const xs = corners.map(v => (v.x * .5 + .5) * innerWidth), ys = corners.map(v => (-v.y * .5 + .5) * innerHeight);
+  const l = Math.min(...xs), r = Math.max(...xs), t = Math.min(...ys), b = Math.max(...ys);
+  cab.style.cssText = `left:${l}px;top:${t}px;width:${r - l}px;height:${b - t}px`;
+}
+
+// ---------- input ----------
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+function pick(x, y) {
+  ndc.set(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera);
+  const hit = ray.intersectObjects(planets.map(p => p.hit), false)[0];
+  return hit ? planets.findIndex(p => p.hit === hit.object) : -1;
+}
+let drag = null;
+canvas.addEventListener('pointerdown', e => { if (phase !== 'live' || view === 'arcade') return; drag = { x: e.clientX, y: e.clientY, yaw: userYaw, pitch: userPitch, moved: 0 }; canvas.setPointerCapture(e.pointerId); });
+canvas.addEventListener('pointermove', e => {
+  mouse.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+  if (drag) {
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.moved = Math.max(drag.moved, Math.hypot(dx, dy));
+    userYaw = drag.yaw - dx * .005; userPitch = clamp(drag.pitch + dy * .004, -.15, 1.25);
+  } else if (phase === 'live' && view !== 'arcade' && e.pointerType === 'mouse') hoverTo(pick(e.clientX, e.clientY));
+});
+canvas.addEventListener('pointerup', e => {
+  if (!drag) return; const moved = drag.moved; drag = null;
+  if (moved < 6) { const i = pick(e.clientX, e.clientY); if (i >= 0) focus(i); else if (view === 'focus') overview(); }
+});
+canvas.addEventListener('pointercancel', () => { drag = null; });
+canvas.addEventListener('wheel', e => { if (phase === 'live' && view !== 'arcade') { e.preventDefault(); zoom = clamp(zoom * Math.exp(e.deltaY * .001), .45, 1.6); } }, { passive: false });
+addEventListener('keydown', e => {
+  if (phase === 'gate' && (e.key === 'Enter' || e.key === ' ') && document.activeElement === document.body) { e.preventDefault(); bang(); return; }
+  if (phase !== 'live') return;
+  if (e.key === 'Escape') { if (view === 'arcade') leaveArcade(); else if (view === 'focus') overview(); }
+  if (view === 'focus' && e.key === 'ArrowRight' && !e.target.closest?.('input,textarea')) focus(sel + 1);
+  if (view === 'focus' && e.key === 'ArrowLeft' && !e.target.closest?.('input,textarea')) focus(sel - 1);
+});
+
+// ---------- the gate, the bang, and the way back in ----------
+const gate = $('#gate'), flash = $('#flash');
+$('#bang').addEventListener('click', () => bang());
+$('#skip').addEventListener('click', () => { remember(); enterLive(true); });
+$('#replay').addEventListener('click', () => { try { localStorage.removeItem('bp-projects-bang'); } catch {} location.search = '?intro'; });
 
 function bang() {
-  if (phase !== 'dot') return;
-  phase = 'bang'; t0 = performance.now() / 1000; $('#bang').classList.add('gone'); cur.visible = false; document.body.classList.remove('dotc');
-  $('#flash').animate([{ opacity: 0 }, { opacity: 1, offset: .05 }, { opacity: .9, offset: .25 }, { opacity: 0 }], { duration: reduce ? 300 : 2800, easing: 'ease-out' });
-  afterglow.visible = true;
-  planets.forEach(p => { p.pivot.visible = true; p.placed = !p.god; });
-  const a = dust.geometry.attributes.position.array; a.fill(0);   // debris starts at the origin
-  dust.material.opacity = .8; stars.material.opacity = 0;
+  if (phase !== 'gate') return;
+  phase = 'bang'; T = 0; remember(); gate.classList.add('gone');
 }
-$('#bang').addEventListener('click', bang);
-
-const panel = $('#panel');
-function focus(i) {
-  if (phase !== 'orbit') return;
-  i = (i + planets.length) % planets.length;
-  if (!planets[i].placed) return;   // willbot isn't down yet
-  zoomed = false; sel = i;
-  $('#panel-body').innerHTML = items[sel].innerHTML; panel.hidden = false;
-  planets.forEach((p, k) => p.lbl.classList.toggle('sel', k === sel));
+function enterLive(fromSkip) {
+  phase = 'live'; gate.classList.add('gone'); document.body.classList.add('live');
+  for (const o of [seed, shock, debris]) { scene.remove(o); o.material.dispose(); if (!o.isSprite) o.geometry.dispose(); }   // sprites share one geometry: leave it
+  scene.backgroundIntensity = 1; starU.uReveal.value = 1.5;
+  sun.material.uniforms.uHeat.value = corona.material.uniforms.uHeat.value = 1; sunGroup.scale.setScalar(1);
+  for (const p of planets) { p.body.scale.setScalar(1); p.orbit.material.uniforms.uDraw.value = 1; p.mats.forEach(m => m.uniforms.uFade.value = 1); p.pivot.visible = true; }
+  userYaw = .35; userPitch = .42;
+  if (fromSkip) { Object.assign(cam, { yaw: .2, pitch: .5, dist: overviewDist() * 1.25 }); document.body.classList.add('fade-in'); }
 }
-function unfocus() { zoomed = false; sel = -1; panel.hidden = true; planets.forEach(p => p.lbl.classList.remove('sel')); }
-$('#prev').onclick = () => focus(sel - 1);
-$('#next').onclick = () => focus(sel + 1);
-$('#back').onclick = unfocus;
-const cab = $('#cab'), frame = $('#cab-frame');
-function play(href, title) {   // zoom the camera into the screen first, then the game fills it
-  zoomed = true; panel.hidden = true;
-  setTimeout(() => { if (!zoomed) return; $('#cab-title').textContent = title; frame.src = href; cab.hidden = false; $('#cab-x').focus(); }, reduce ? 0 : 1300);
+
+// first paint: the gate (a point of light), or straight into the system
+if (seen() || calm) {
+  remember();
+  Object.assign(cam, { yaw: .15, pitch: .52, dist: overviewDist() * 1.3 });
+  enterLive(false); document.body.classList.add('fade-in');
+} else {
+  for (const p of planets) { p.body.scale.setScalar(.001); p.orbit.material.uniforms.uDraw.value = 0; p.pivot.visible = false; }
+  sun.material.uniforms.uHeat.value = corona.material.uniforms.uHeat.value = 0; sunGroup.scale.setScalar(.05);
+  gate.hidden = false;
 }
-function stopGame() { cab.hidden = true; frame.src = 'about:blank'; zoomed = false; if (sel >= 0) panel.hidden = false; }
-frame.addEventListener('load', () => { if (!cab.hidden) frame.focus(); });   // so the game gets the keyboard
-$('#cab-x').onclick = stopGame;
-$('#panel-body').addEventListener('click', e => { const a = e.target.closest('a[data-play]'); if (a) { e.preventDefault(); play(a.href, a.textContent); } });
-addEventListener('keydown', e => {
-  if (!cab.hidden) { if (e.key === 'Escape') stopGame(); return; }
-  if (e.key === 'Escape') unfocus();
-  else if (e.key === 'ArrowRight') focus(sel + 1);
-  else if (e.key === 'ArrowLeft') focus(sel < 0 ? -1 : sel - 1);
-});
 
-// hover + click on the planets themselves
-const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
-const pick = e => {
-  ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
-  ray.setFromCamera(ndc, cam);
-  const hit = ray.intersectObjects(planets.map(p => p.mesh), false)[0];
-  return hit ? planets.findIndex(p => p.mesh === hit.object) : -1;
-};
-addEventListener('pointermove', e => {
-  mx = e.clientX / innerWidth - .5; my = e.clientY / innerHeight - .5; ptr.x = e.clientX; ptr.y = e.clientY; ptr.seen = true;
-  if (phase === 'orbit') { hover = pick(e); $('#sky').style.cursor = hover >= 0 ? 'pointer' : ''; }
-});
-$('#sky').addEventListener('click', e => { if (phase === 'orbit') { const i = pick(e); if (i >= 0) focus(i); } });
-
-// ---------- loop ----------
-let last = performance.now() / 1000;
-const v = new THREE.Vector3(), qa = new THREE.Quaternion(), HEAD_FIX = new THREE.Quaternion();   // HEAD_FIX: spin about y if the model's front isn't +z
-renderer.setAnimationLoop(() => {
-  const now = performance.now() / 1000, dt = Math.min(now - last, .1), bt = now - t0; last = now;
-  const pulse = 1 + .08 * Math.sin(now * 2.2);
-
-  const pq = Math.floor(now * 14); if (pq !== pixQ) { pixQ = pq; if (phase === 'dot' || bt < .6) drawPix(pq >> 1, -.3 + mx * 1.6, -.35 + my * 1.6); }
-  if (phase === 'dot') {
-    // the cursor particle sits where the pointer is (on the plane through the star); touching the star is the collision
-    let prox = 0;
-    if (ptr.seen) {
-      ndc.set(ptr.x / innerWidth * 2 - 1, -(ptr.y / innerHeight) * 2 + 1); ray.setFromCamera(ndc, cam);
-      cam.getWorldDirection(camDir); plane.setFromNormalAndCoplanarPoint(camDir, scene.position);
-      if (ray.ray.intersectPlane(plane, hitP)) cur.position.copy(hitP);
-      cur.visible = true;
-      const R = .089 * innerHeight, dist = Math.hypot(ptr.x - innerWidth / 2, ptr.y - innerHeight / 2);   // R: the star's body, in pixels (it is ~6 units away)
-      prox = clamp(1 - dist / (3 * R));
-      if (dist < R) bang();
-    }
-    pix.scale.setScalar(2.2 * (1 + .03 * Math.sin(now * 2.2) + .08 * prox)); sun.visible = core.visible = false;
+function bangFrame(dt) {
+  T += dt;
+  const boom = .55;
+  // the point gathers itself, then goes
+  seed.visible = T < boom;
+  seed.scale.setScalar(.9 * (1 - .75 * Math.pow(span(T, 0, boom), 3)));
+  seed.material.color.setRGB(5, 4.4, 6).multiplyScalar(1 + 3 * span(T, 0, boom));
+  if (T >= boom && !flash.classList.contains('go')) { flash.classList.add('go'); debris.visible = true; }
+  const tb = Math.max(0, T - boom);
+  shock.material.uniforms.uT.value = clamp(tb / 2.6); shock.quaternion.copy(camera.quaternion); shock.visible = T >= boom && tb < 2.6;
+  debris.material.uniforms.uT.value = tb;
+  scene.backgroundIntensity = easeIO(span(T, .8, 3.6));
+  starU.uReveal.value = 1.5 * span(T, .7, 3.8);
+  const heat = easeOut(span(T, 1, 2.8));
+  sun.material.uniforms.uHeat.value = corona.material.uniforms.uHeat.value = heat * (1 + 1.6 * Math.exp(-span(T, 1, 4) * 4));   // flares as it lights, then settles
+  sunGroup.scale.setScalar(.05 + .95 * easeOut(span(T, 1, 2.6)));
+  for (const p of planets) {
+    const s = 2.1 + p.i * .17;
+    p.pivot.visible = T > s;
+    p.orbit.material.uniforms.uDraw.value = easeIO(span(T, s, s + 1.4));
+    p.body.scale.setScalar(Math.max(.001, easeOut(span(T, s + .2, s + 1.2))));
+    p.mats.forEach(m => m.uniforms.uFade.value = span(T, s + .1, s + 1.1));
   }
-  else {
-    sun.visible = core.visible = true;
-    // the pixel star blows itself apart, and a shockwave rolls out through the whole scene
-    pix.visible = bt < .5; pix.scale.setScalar(2.2 * (1 + bt * 16)); pix.material.opacity = 1 - bt * 2;
-    bigWave.material.opacity = .7 * (1 - clamp(bt / 2)); bigWave.scale.setScalar(2 + 90 * easeOut(clamp(bt / 2)));
-    // afterglow: full blaze at the start, dimming as the camera zooms out; the nebula drifts outward a little
-    const b = reduce ? 0 : Math.pow(clamp(1 - (bt - .3) / 4.5), 1.5);
-    afterglow.visible = b > 0.002;
-    AG.forEach(([m, op]) => m.material.opacity = op * b);
-    flare.scale.setScalar(22 * (1 + bt * .15)); afterglow.scale.setScalar(1 + bt * .06);
-    const dur = reduce ? .01 : 2.4;
-    planets.forEach((p, i) => {
-      // each planet glides straight out from the centre to its orbit, growing as it goes, with one ease in / ease out
-      // willbot is the exception: God's hand carries it down from above and sets it on its orbit (gt = seconds since the hand appeared)
-      const G = p.god && !reduce, gt = bt - 3.2, GD = 2.4;
-      const u = G ? clamp(gt / GD) : clamp((bt - (reduce ? 0 : p.delay)) / dur), r = G ? p.R : p.R * easeInOut(u), e = G ? (gt > 0 ? 1 : 0) : easeInOut(u);
-      if (!reduce) p.a += p.w * dt;
-      const th = p.a;
-      p.mesh.position.set(Math.cos(th) * r, G ? 36 * (1 - easeInOut(u)) : 0, Math.sin(th) * r); p.mesh.scale.setScalar(Math.max(e, 0.001));
-      if (p.god) p.placed = !G || gt >= GD;
-      p.orbit.geometry.setDrawRange(0, Math.ceil(129 * easeInOut(clamp((u - .25) / .75)))); p.orbit.visible = u > .25;
-      p.mesh.rotation.y += dt * .4;
-      if (p.tail) p.tail.rotation.y = Math.sin(now * 5) * .35;   // the fish wags
-      if (p.cab) {   // turns like a planet, but swings round to face the camera side when picked
-        p.face += ((sel === i ? 1 : 0) - p.face) * (1 - Math.exp(-dt * 4));
-        const a0 = p.mesh.rotation.y, d = ((Math.atan2(-Math.cos(th), -Math.sin(th)) + p.faceOff - a0 + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
-        p.cab.rotation.y = d * p.face;
+  // one continuous camera move: from right up against the point, out to the whole system
+  const u = easeIO(span(T, .35, 7.2));
+  Object.assign(cam, { yaw: lerp(-.9, .35, u), pitch: lerp(.12, .42, u), dist: lerp(9, overviewDist(), u) * (1 - .06 * Math.sin(span(T, 0, boom) * Math.PI)) });
+  cam.tgt.set(0, 0, 0);
+  if (T > 7.4) enterLive(false);
+}
+
+// ---------- every frame ----------
+const clock = new THREE.Clock();
+function resize() {
+  const w = innerWidth, h = innerHeight;
+  renderer.setSize(w, h, false); composer.setSize(w, h);
+  camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize); resize();
+
+const camDir = new THREE.Vector3();
+function tick() {
+  const dt = Math.min(clock.getDelta(), .05), now = clock.elapsedTime;
+  if (phase === 'bang') bangFrame(dt);
+  if (phase === 'gate') {   // the point breathes, and leans toward the pointer
+    const near = Math.exp(-mouse.length() * 3);
+    seed.scale.setScalar(.9 * (1 + .06 * Math.sin(now * 2) + .35 * near)); cam.yaw = -.9 + clamp(mouse.x, -1, 1) * .04; cam.pitch = .12 + clamp(mouse.y, -1, 1) * .03;
+  }
+
+  // time in the system: slows when you look at one world, stops while you play
+  const goal = view === 'overview' ? 1 : view === 'focus' ? .22 : 0;
+  timeScale = lerp(timeScale, goal * (calm ? .35 : 1), 1 - Math.exp(-dt * 2));
+  sysTime += dt * timeScale;
+
+  for (const p of planets) {
+    const a = p.a + sysTime * p.w;
+    p.body.position.set(Math.cos(a) * p.R, 0, Math.sin(a) * p.R);
+    const ou = p.orbit.material.uniforms;
+    ou.uHead.value = ((a / (Math.PI * 2)) % 1 + 1) % 1;
+    ou.uHi.value = lerp(ou.uHi.value, hover === p.i || sel === p.i ? 1 : 0, 1 - Math.exp(-dt * 6));
+    p.body.getWorldPosition(p.pos);
+    if (p.globe) p.globe.rotation.y += dt * p.spin * Math.max(timeScale, .3);
+    if (p.pair) {
+      p.pair.rotation.y += dt * .5 * Math.max(timeScale, .3);
+      const k = (now * .35) % 1, out = k < .5, u = easeIO((k % .5) * 2);
+      p.packet.position.lerpVectors(p.ends[out ? 0 : 1].position, p.ends[out ? 1 : 0].position, u); p.packet.position.y = Math.sin(u * Math.PI) * p.size * .35;
+      p.packet.material.color.setRGB(...(out ? [3, 2.4, 1.6] : [1.6, 2.4, 3.2]));   // the brief goes out warm, the diff comes back cool
+    }
+    if (p.ring) p.ring.material.uniforms.uCenter.value.copy(p.pos);
+    if (p.face && !(p.cab && view === 'arcade')) {   // models turn to face you (the head fully, the machines about their upright)
+      if (p.full) {
+        const q = p.face.quaternion.clone(); p.face.lookAt(camera.position); const goalQ = p.face.quaternion.clone();
+        p.face.quaternion.copy(q).slerp(goalQ, 1 - Math.exp(-dt * 2.5));
+      } else {
+        const r = p.face.rotation.y;
+        p.face.rotation.y = lerp(r, turn(r, Math.atan2(camera.position.x - p.pos.x, camera.position.z - p.pos.z) + p.faceOff), 1 - Math.exp(-dt * 2.2));
       }
-      p.mesh.children[0].visible = i !== sel;   // the halo would flood the screen up close
-      p.mesh.getWorldPosition(p.pos);
-      if (p.god) {   // hand rides with the planet, lets go, then pulls back up out of frame
-        const w = clamp((gt - GD - .4) / 1.5), k = p.hand.scale.x;
-        p.hand.visible = G && gt > 0 && w < 1;
-        p.hand.position.copy(p.pos); p.hand.position.y += 1.9 * k + 45 * w * w;
-      }
-    });
-    sun.scale.setScalar((3 + 2 * clamp(bt)) * pulse * (1 + 2 * Math.exp(-bt * 5))); core.scale.setScalar(.6 + .6 * clamp(bt));
-    stars.material.opacity = clamp(bt / 3);
-    // debris: blast out fast, then slow right down and hang there as dust
-    const a = dust.geometry.attributes.position.array, k = Math.exp(-dt * 1.3);
-    for (let i = 0; i < DUST_N; i++) {
-      a[i * 3] += dustV[i].x * dt; a[i * 3 + 1] += dustV[i].y * dt; a[i * 3 + 2] += dustV[i].z * dt;
-      dustV[i].multiplyScalar(k);
     }
-    dust.geometry.attributes.position.needsUpdate = true;
-    if (phase === 'bang' && bt > (reduce ? .3 : 2.6)) { phase = 'orbit'; labels.classList.add('on'); }
+    if (p.cab && p.pivot.visible) p.cab.userData.tick(dt);
+    p.hover = lerp(p.hover, hover === p.i ? 1 : 0, 1 - Math.exp(-dt * 8));
+    for (const m of p.mats) if (m.uniforms.uHover) m.uniforms.uHover.value = p.hover;
+  }
+  for (const m of shaded) if (m.uniforms.uTime) m.uniforms.uTime.value = now;
+  sun.material.uniforms.uTime.value = corona.material.uniforms.uTime.value = now;
+  starU.uTime.value = now;
+
+  // the camera: target, angles and distance all follow their goals at one rate, so it moves along one smooth path
+  if (phase === 'live') {
+    const narrow = innerWidth < 760;
+    if (view === 'overview') {
+      want.tgt.set(0, 0, 0); want.dist = overviewDist() * zoom; want.off = 0; want.offY = 0;
+      if (!drag && !calm) userYaw += dt * .012;
+    } else if (view === 'focus') {
+      const p = planets[sel]; want.tgt.copy(p.pos);
+      want.dist = Math.max(p.size * 5.2, 4.2) * zoom * (narrow ? 1.25 : 1); want.off = narrow ? 0 : .17; want.offY = narrow ? .2 : 0;
+    } else {   // arcade: square on to the screen, close enough that it fills most of the window
+      const s = arcadeWorld.screen; s.updateWorldMatrix(true, false);
+      s.getWorldPosition(want.tgt); camDir.set(0, 0, 1).transformDirection(s.matrixWorld);
+      const side = .56 * s.matrixWorld.getMaxScaleOnAxis(), fill = narrow ? .9 : .76, half = Math.tan(THREE.MathUtils.degToRad(20));
+      want.dist = side / 2 / (half * Math.min(1, camera.aspect)) / fill;
+      userYaw = turn(cam.yaw, Math.atan2(camDir.x, camDir.z)); userPitch = Math.asin(clamp(camDir.y, -1, 1)); want.off = 0; want.offY = narrow ? .05 : .04;
+    }
+    want.yaw = userYaw; want.pitch = userPitch;
+    const k = 1 - Math.exp(-dt * (view === 'arcade' ? 2.4 : 2.1) * (calm ? 3 : 1));
+    cam.tgt.lerp(want.tgt, k); cam.yaw = lerp(cam.yaw, want.yaw, k); cam.pitch = lerp(cam.pitch, want.pitch, k);
+    cam.dist = lerp(cam.dist, want.dist, k); cam.off = lerp(cam.off, want.off, k); cam.offY = lerp(cam.offY, want.offY, k);
+  }
+  camera.position.set(Math.sin(cam.yaw) * Math.cos(cam.pitch), Math.sin(cam.pitch), Math.cos(cam.yaw) * Math.cos(cam.pitch)).multiplyScalar(cam.dist).add(cam.tgt);
+  camera.lookAt(cam.tgt);
+  const w = innerWidth, h = innerHeight;
+  if (Math.abs(cam.off) > 1e-4 || Math.abs(cam.offY) > 1e-4) camera.setViewOffset(w, h, w * cam.off, h * cam.offY, w, h); else camera.clearViewOffset();
+  corona.quaternion.copy(camera.quaternion);
+
+  // labels sit just above each world
+  if (phase === 'live') for (const p of planets) {
+    tmp2.copy(p.pos); tmp2.y += p.size * 1.35;
+    const v = tmp2.project(camera), on = v.z < 1 && Math.abs(v.x) < 1.2 && Math.abs(v.y) < 1.2 && view !== 'arcade';
+    p.lbl.style.transform = `translate(${((v.x * .5 + .5) * w).toFixed(1)}px,${((-v.y * .5 + .5) * h).toFixed(1)}px) translate(-50%,-100%)`;
+    p.lbl.style.visibility = on ? '' : 'hidden';
   }
 
-  // camera: slow orbit round the whole system, or glide to the chosen planet
-  if (sel < 0) {
-    if (!reduce && phase !== 'dot') ang += dt * .05;
-    const D = phase === 'dot' ? 6 : 38, a = ang + mx * .5, b = el - my * .3;
-    want.set(Math.cos(a) * Math.cos(b), Math.sin(b), Math.sin(a) * Math.cos(b)).multiplyScalar(D);
-    wantLook.set(0, 0, 0);
-  } else {
-    const p = planets[sel], dist = p.size * 4 + 3;
-    if (zoomed && p.cab) {   // Play pressed: fly right up to the cabinet's screen
-      p.screen.getWorldPosition(wantLook); v.set(-p.pos.x, 0, -p.pos.z).normalize(); want.copy(wantLook).addScaledVector(v, 1.7); want.y += .55;   // a touch above, so the joystick doesn't block the screen
-    } else {
-    v.copy(p.pos).normalize();                       // from the sun outwards: camera sits on the sun side, so the planet is lit
-    want.copy(p.pos).addScaledVector(v, -dist).y += p.size * 1.2;
-    const fwd = p.pos.clone().sub(want).normalize(), right = fwd.cross(cam.up).normalize();
-    wantLook.copy(p.pos).addScaledVector(right, dist * .45);   // planet sits left of centre, clear of the panel
+  // the game's frame rides on the cabinet screen once the camera is nearly there
+  if (view === 'arcade') {
+    pinScreen();
+    if (cab.hidden && performance.now() - arcadeAt > (calm ? 300 : 1500)) {
+      cab.hidden = false; frame.src = arcadeHref; requestAnimationFrame(() => cab.classList.add('on')); setTimeout(() => frame.focus(), 700);
     }
   }
-  const f = 1 - Math.exp(-dt * (phase === 'bang' ? 1.1 : 2.2));
-  camPos.lerp(want, f); camLook.lerp(wantLook, f);
-  cam.position.copy(camPos);
-  if (phase === 'bang' && !reduce) cam.position.addScalar((Math.random() - .5) * .8 * Math.exp(-bt * 3));   // shake from the blast
-  cam.lookAt(camLook);
 
-  // labels follow their planets
-  if (phase === 'orbit') planets.forEach((p, i) => {
-    v.copy(p.pos).y += p.size + .6; v.project(cam);
-    p.lbl.style.display = v.z < 1 && p.placed ? '' : 'none';
-    p.lbl.style.transform = `translate(${(v.x * .5 + .5) * innerWidth}px,${(-v.y * .5 + .5) * innerHeight}px) translate(-50%,-100%)`;
-    p.lbl.classList.toggle('hot', i === hover);
-  });
-  // the willbot head never turns away: its quaternion is the camera's (in the parent's space), so it always looks out of the screen
-  planets.forEach(p => { const h = p.mesh.userData.head; if (h) h.quaternion.copy(p.mesh.getWorldQuaternion(qa).invert()).multiply(cam.quaternion).multiply(HEAD_FIX); });
-  renderer.render(scene, cam);
-});
+  composer.render(dt);
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+window.skyUp = true;
