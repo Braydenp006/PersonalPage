@@ -25,8 +25,13 @@ float snoise(vec3 v){
   vec4 m=max(.6-vec4(dot(x0,x0),dot(x1,x1),dot(x2,x2),dot(x3,x3)),0.);m=m*m;
   return 42.*dot(m*m,vec4(dot(p0,x0),dot(p1,x1),dot(p2,x2),dot(p3,x3)));
 }
-float fbm(vec3 p){float f=0.,a=.5;for(int i=0;i<5;i++){f+=a*snoise(p);p=p*2.03+vec3(1.7,9.2,3.1);a*=.5;}return f;}
+float fbm(vec3 p){float f=0.,a=.5;for(int i=0;i<FBM_OCTAVES;i++){f+=a*snoise(p);p=p*2.03+vec3(1.7,9.2,3.1);a*=.5;}return f;}
 `;
+// quality.lite (set by js/projects.js on phones and other low-power devices, before any material is made) works out 3
+// octaves of noise instead of 5 in the materials drawn every frame: under half the work per pixel, and the lost octaves are
+// fine detail a phone screen barely shows. The sky is drawn only once, so it always gets all 5.
+export const quality = { lite: false };
+const noise = (octaves = quality.lite ? 3 : 5) => `#define FBM_OCTAVES ${octaves}\n` + NOISE;
 
 // ---------- the sky: a faint galactic band with dust lanes, on a big sphere seen from inside ----------
 export function skyMaterial() {
@@ -34,7 +39,7 @@ export function skyMaterial() {
     side: THREE.BackSide, depthWrite: false,
     uniforms: { uReveal: { value: 0 } },
     vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }`,
-    fragmentShader: NOISE + /* glsl */`
+    fragmentShader: noise(5) + /* glsl */`
       uniform float uReveal; varying vec3 vDir;
       void main(){
         vec3 d = normalize(vDir);
@@ -98,7 +103,7 @@ export function sunMaterial() {
     uniforms: { uTime: { value: 0 }, uHeat: { value: 1 } },
     vertexShader: `varying vec3 vP; varying vec3 vN; varying vec3 vV;
       void main(){ vP = position; vN = normalize(normalMatrix*normal); vec4 mv = modelViewMatrix*vec4(position,1.); vV = normalize(-mv.xyz); gl_Position = projectionMatrix*mv; }`,
-    fragmentShader: NOISE + /* glsl */`
+    fragmentShader: noise() + /* glsl */`
       uniform float uTime, uHeat; varying vec3 vP; varying vec3 vN; varying vec3 vV;
       void main(){
         vec3 p = normalize(vP);
@@ -121,11 +126,14 @@ export function coronaMaterial() {
     vertexShader: `varying vec2 vUv; void main(){ vUv = uv*2.-1.;
       vec4 mv = modelViewMatrix * vec4(0.,0.,0.,1.); mv.xy += position.xy * vec2(length(modelMatrix[0].xyz), length(modelMatrix[1].xyz));
       gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: NOISE + /* glsl */`
+    fragmentShader: noise() + /* glsl */`
       uniform float uTime, uHeat; varying vec2 vUv;
       void main(){
         float r = length(vUv), a = atan(vUv.y, vUv.x);
-        float rays = .55 + .45*snoise(vec3(cos(a)*2.2, sin(a)*2.2, uTime*.06)) + .35*snoise(vec3(cos(a)*7., sin(a)*7., uTime*.1));
+        float rays = .55 + .45*snoise(vec3(cos(a)*2.2, sin(a)*2.2, uTime*.06));
+      #if FBM_OCTAVES > 3
+        rays += .35*snoise(vec3(cos(a)*7., sin(a)*7., uTime*.1));   // fine rays; the lite version skips them (the corona covers a lot of screen)
+      #endif
         float glow = exp(-r*7.5)*1.6 + exp(-r*3.2)*.35 * rays + exp(-r*1.4)*.05;
         glow *= smoothstep(1., .55, r);
         gl_FragColor = vec4(vec3(1.,.62,.32) * glow * uHeat * ${(GLARE * .9).toFixed(3)}, 1.);
@@ -145,7 +153,7 @@ export function planetMaterial({ color, color2, kind, seed = 0 }) {
     vertexShader: /* glsl */`
       varying vec3 vObj; varying vec3 vN; varying vec3 vW;
       void main(){ vObj = normalize(position); vN = normalize(mat3(modelMatrix)*normal); vec4 w = modelMatrix*vec4(position,1.); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`,
-    fragmentShader: NOISE + /* glsl */`
+    fragmentShader: noise() + /* glsl */`
       uniform vec3 uColor, uColor2, uSun; uniform int uKind; uniform float uSeed, uTime, uHover, uFade;
       varying vec3 vObj; varying vec3 vN; varying vec3 vW;
       void main(){
@@ -240,7 +248,7 @@ export function ringMaterial(color, inner, outer) {
     uniforms: { uColor: { value: new THREE.Color(color) }, uIn: { value: inner }, uOut: { value: outer }, uSun: { value: new THREE.Vector3() },
       uCenter: { value: new THREE.Vector3() }, uR: { value: 1 }, uFade: { value: 1 } },
     vertexShader: `varying vec3 vL; varying vec3 vW; void main(){ vL = position; vec4 w = modelMatrix*vec4(position,1.); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`,
-    fragmentShader: NOISE + /* glsl */`
+    fragmentShader: noise() + /* glsl */`
       uniform vec3 uColor, uSun, uCenter; uniform float uIn, uOut, uR, uFade; varying vec3 vL; varying vec3 vW;
       void main(){
         float r = length(vL.xy), t = (r - uIn) / (uOut - uIn);
@@ -265,7 +273,7 @@ export function shockMaterial() {
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
     uniforms: { uT: { value: 0 }, uColor: { value: new THREE.Color(1.6, 1.25, 2.2) } },
     vertexShader: `varying vec2 vUv; void main(){ vUv = uv*2.-1.; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
-    fragmentShader: NOISE + /* glsl */`
+    fragmentShader: noise() + /* glsl */`
       uniform float uT; uniform vec3 uColor; varying vec2 vUv;
       void main(){
         float r = length(vUv), a = atan(vUv.y, vUv.x);

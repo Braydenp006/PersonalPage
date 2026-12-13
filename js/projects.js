@@ -14,7 +14,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildZ420 } from './z420.js';
 import { buildMyPc } from './my-pc.js?v=32';
 import { buildCabinet } from './arcade-cabinet.js?v=2';
-import * as S from './space-shaders.js?v=3';
+import * as S from './space-shaders.js?v=4';
+import { buildTablet, buildAsciiHand, buildGodHand } from './project-props.js?v=2';
 
 const $ = s => document.querySelector(s);
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -26,6 +27,11 @@ const turn = (from, to) => from + Math.atan2(Math.sin(to - from), Math.cos(to - 
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 // Firefox redraws a blurred-glass panel (backdrop-filter) over a moving canvas very slowly, so css/projects.css gives it plain dark panels.
 if (/\bFirefox\//.test(navigator.userAgent)) document.documentElement.classList.add('ff');
+// Phones and tablets (a touch screen and no mouse), or ?lite in the address to try it on a computer: a lighter version of
+// the scene from the first frame. Fewer pixels, no bloom pass, less noise per pixel in the worlds and the sun, plain panels
+// instead of blurred glass, fewer stars. Computers keep the full look and only step down if their frames come slowly.
+const LOW = /[?&]lite\b/.test(location.search) || (matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches);
+if (LOW) { document.documentElement.classList.add('lite'); S.quality.lite = true; }
 
 // ---------- renderer ----------
 const canvas = $('#sky');
@@ -37,7 +43,8 @@ try {
   document.documentElement.classList.remove('js');   // no WebGL: show the plain list
   throw e;
 }
-const MAX_PR = Math.min(devicePixelRatio, 1.75);
+const MAX_PR = Math.min(devicePixelRatio, LOW ? 1.25 : 1.75);
+const VIEW_H = { value: 1 };   // the drawing buffer's height in pixels, for things drawn as points (the ASCII hand)
 renderer.setPixelRatio(MAX_PR);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1;
@@ -54,18 +61,18 @@ composer.addPass(new OutputPass());
 {
   const skyScene = new THREE.Scene(), sky = new THREE.Mesh(new THREE.SphereGeometry(10, 64, 32), S.skyMaterial());
   sky.material.uniforms.uReveal.value = 1; skyScene.add(sky);
-  const rt = new THREE.WebGLCubeRenderTarget(1024, { type: THREE.HalfFloatType });
+  const rt = new THREE.WebGLCubeRenderTarget(LOW ? 512 : 1024, { type: THREE.HalfFloatType });
   new THREE.CubeCamera(.1, 100, rt).update(renderer, skyScene);
   sky.geometry.dispose(); sky.material.dispose();
   scene.background = rt.texture; scene.backgroundIntensity = 0;
 }
-const starfield = S.stars(5200, 700, 1400); scene.add(starfield);
+const starfield = S.stars(LOW ? 2600 : 5200, 700, 1400); scene.add(starfield);
 const starU = starfield.material.uniforms;
 starU.uPx.value = renderer.getPixelRatio();
 
 // ---------- the sun ----------
 const SUN_R = 2.1;
-const sun = new THREE.Mesh(new THREE.SphereGeometry(SUN_R, 96, 64), S.sunMaterial());
+const sun = new THREE.Mesh(new THREE.SphereGeometry(SUN_R, LOW ? 48 : 96, LOW ? 32 : 64), S.sunMaterial());
 const corona = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), S.coronaMaterial());
 corona.scale.setScalar(SUN_R * 9); corona.renderOrder = -1;
 const sunGroup = new THREE.Group(); sunGroup.add(corona, sun); scene.add(sunGroup);
@@ -79,7 +86,7 @@ const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
 const SUNPOS = new THREE.Vector3();
 const shaded = [];   // every material with a uSun / uTime uniform
 
-const sphere = (size, mat, seg = 64) => new THREE.Mesh(new THREE.SphereGeometry(size, seg, seg / 2), mat);
+const sphere = (size, mat, seg = LOW ? 40 : 64) => new THREE.Mesh(new THREE.SphereGeometry(size, seg, seg / 2), mat);
 function fit(obj, size) {   // centre a model and scale it to fit a ball of radius `size`
   const sp = new THREE.Box3().setFromObject(obj).getBoundingSphere(new THREE.Sphere()), g = new THREE.Group();
   obj.position.sub(sp.center); g.add(obj); g.scale.setScalar(size / sp.radius); return g;
@@ -149,6 +156,12 @@ const planets = items.map((li, i) => {
     const packet = new THREE.Sprite(new THREE.SpriteMaterial({ map: dotTex(), color: new THREE.Color(3, 2.6, 2), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
     packet.scale.setScalar(size * .28); pair.add(packet); p.packet = packet; p.ends = [a, b];
   }
+  if (kind === 'tablet') {   // Styli: a honey tablet, a bone stylus writing on it (js/project-props.js)
+    const t = buildTablet({ low: LOW }); p.face = add(fit(t.group, size * 1.15)); p.tablet = t;
+  }
+  if (kind === 'hand') {   // handoff: a hand made of ASCII characters, sending a task out and catching the result
+    const h = buildAsciiHand(VIEW_H, { low: LOW }); p.face = add(fit(h.group, size * 1.1)); p.ascii = h; shaded.push(h.mat);
+  }
   if (d.voice) { p.voice = new Audio(d.voice); p.voice.preload = 'auto'; }
   if (kind === 'model') new GLTFLoader().load(d.model, ({ scene: m }) => {
     p.face = add(fit(m, size)); p.full = true;
@@ -165,6 +178,7 @@ const planets = items.map((li, i) => {
   }
   if (kind === 'arcade') {   // the cabinet, playing Meteor Shower to itself
     const cab = buildCabinet(size * 2.1); cab.position.y = -size * 1.05;
+    if (LOW) { const l = []; cab.traverse(o => o.isLight && l.push(o)); l.forEach(o => o.removeFromParent()); }   // its screen's glow light: a second light every lit pixel would work out
     const g = new THREE.Group(); g.add(cab); p.face = add(g); p.cab = cab; p.screen = cab.userData.screen;
   }
 
@@ -185,7 +199,7 @@ const seed = new THREE.Sprite(new THREE.SpriteMaterial({ map: dotTex(), color: n
 seed.scale.setScalar(.9); scene.add(seed);
 const shock = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), S.shockMaterial()); shock.scale.setScalar(70); shock.visible = false; scene.add(shock);
 const debris = (() => {   // matter flung out, most of it into the plane where the worlds will form
-  const n = 3200, dir = new Float32Array(n * 3), sp = new Float32Array(n), col = new Float32Array(n * 3);
+  const n = LOW ? 1600 : 3200, dir = new Float32Array(n * 3), sp = new Float32Array(n), col = new Float32Array(n * 3);
   for (let k = 0; k < n; k++) {
     const v = new THREE.Vector3().randomDirection(); if (Math.random() < .75) v.y *= .08; v.normalize();
     dir.set([v.x, v.y, v.z], k * 3); sp[k] = .25 + Math.pow(Math.random(), .6) * .9;
@@ -205,6 +219,28 @@ const debris = (() => {   // matter flung out, most of it into the plane where t
   });
   const pts = new THREE.Points(g, m); pts.frustumCulled = false; pts.visible = false; scene.add(pts); return pts;
 })();
+
+// The world marked data-intro="hand" (willbot's head) isn't born in place: a giant hand brings it down out of the dark,
+// sets it in its orbit, lets go and goes back up. Times are seconds into the bang.
+const placed = planets.find(p => p.li.dataset.intro === 'hand');
+const GOD = { t0: 2.3, down: 5.1, open: 5.7, gone: 7.2, high: 34 };
+let god = null;
+const UP = new THREE.Vector3(0, 1, 0), gF = new THREE.Vector3(), gX = new THREE.Vector3(), gZ = new THREE.Vector3(0, -1, 0), gM = new THREE.Matrix4();
+function godFrame() {
+  const p = placed, lift = GOD.high * (1 - easeOut(span(T, GOD.t0, GOD.down))), rise = GOD.high * Math.pow(span(T, GOD.open, GOD.gone), 2.2);
+  p.body.position.y += lift; p.body.getWorldPosition(p.pos);
+  // palm down over the head, fingers reaching away from the camera and curled down round the back of it
+  gF.subVectors(p.pos, camera.position).setY(0).normalize(); gX.crossVectors(gF, gZ);
+  gM.makeBasis(gX, gF, gZ); god.hand.quaternion.setFromRotationMatrix(gM);
+  const S = 3.1 * p.size / 1.4;
+  god.hand.scale.setScalar(S);
+  god.hand.position.copy(p.pos).addScaledVector(UP, p.size * .8 + .2 * S + rise).addScaledVector(gF, -.12 * S);
+  god.curl(.95 - .75 * easeOut(span(T, GOD.down, GOD.open)));   // holding, then opening to let go
+  god.hand.visible = god.beam.visible = T > GOD.t0 && T < GOD.gone;
+  god.beam.position.copy(god.hand.position);
+  god.beam.material.uniforms.uA.value = span(T, GOD.t0, GOD.t0 + .8) * (1 - span(T, GOD.open, GOD.gone));
+  god.halo.material.opacity = 1 - span(T, GOD.open + .3, GOD.gone);
+}
 
 // ---------- GitHub numbers ----------
 let stats = null;
@@ -374,6 +410,7 @@ function bang() {
 function enterLive(fromSkip) {
   phase = 'live'; gate.classList.add('gone'); document.body.classList.add('live');
   for (const o of [seed, shock, debris]) { scene.remove(o); o.material.dispose(); if (!o.isSprite) o.geometry.dispose(); }   // sprites share one geometry: leave it
+  if (god) { scene.remove(god.hand, god.beam); god.dispose(); god = null; }
   scene.backgroundIntensity = 1; starU.uReveal.value = 1.5;
   sun.material.uniforms.uHeat.value = corona.material.uniforms.uHeat.value = 1; sunGroup.scale.setScalar(1);
   for (const p of planets) { p.body.scale.setScalar(1); p.orbit.material.uniforms.uDraw.value = 1; p.mats.forEach(m => m.uniforms.uFade.value = 1); p.pivot.visible = true; }
@@ -389,6 +426,10 @@ if (seen() || calm) {
 } else {
   for (const p of planets) { p.body.scale.setScalar(.001); p.orbit.material.uniforms.uDraw.value = 0; p.pivot.visible = false; }
   sun.material.uniforms.uHeat.value = corona.material.uniforms.uHeat.value = 0; sunGroup.scale.setScalar(.05);
+  if (placed) {   // the hand of god, built now and compiled up front so it doesn't stall the bang when it first appears
+    god = buildGodHand(); scene.add(god.hand, god.beam); god.hand.position.y = god.beam.position.y = 900;
+    renderer.compile(scene, camera); god.hand.visible = god.beam.visible = false;
+  }
   gate.hidden = false;
 }
 
@@ -414,6 +455,7 @@ function bangFrame(dt) {
     p.orbit.material.uniforms.uDraw.value = easeIO(span(T, s, s + 1.4));
     p.body.scale.setScalar(Math.max(.001, easeOut(span(T, s + .2, s + 1.2))));
     p.mats.forEach(m => m.uniforms.uFade.value = span(T, s + .1, s + 1.1));
+    if (p === placed && god) { p.pivot.visible = T > GOD.t0; p.body.scale.setScalar(1); p.mats.forEach(m => m.uniforms.uFade.value = 1); }   // it arrives whole, in the hand
   }
   // one continuous camera move: from right up against the point, out to the whole system
   const u = easeIO(span(T, .35, 7.2));
@@ -426,20 +468,28 @@ function bangFrame(dt) {
 // Time comes from the frame's own timestamp, not from reading the clock inside the frame: Firefox runs this callback at a
 // less even point in each frame (and rounds its clock more), and that unevenness can show up as judder in everything that moves.
 let lastT = 0, now = 0;
-// If frames keep coming slowly (a weaker GPU, or a big screen), draw fewer pixels: step the resolution down, never below 1.
-let pr = MAX_PR, slowSum = 0, slowN = 0;
+// Quality steps, best first: [pixel ratio, bloom]. If frames keep coming slowly, step down one, quickly (about half a
+// second of frames), in the intro too. It never steps back up, so it can't flip back and forth.
+const STEPS = (LOW ? [[MAX_PR, 0], [1, 0], [.85, 0], [.7, 0]] : [[MAX_PR, 1], [1.5, 1], [1.25, 1], [1, 1], [1, 0], [.85, 0]])
+  .filter(([r], i, all) => r <= MAX_PR && (i === 0 || r !== all[i - 1][0] || all[i][1] !== all[i - 1][1]));
+let level = 0, pr = STEPS[0][0], bloomOn = !!STEPS[0][1], win = [], settle = 30;
 function adapt(raw) {
-  if (phase !== 'live' || raw > .25 || pr <= 1) return;   // a big gap is the tab coming back, not a slow frame
-  slowSum += raw; if (++slowN < 90) return;
-  if (slowSum / slowN > 1 / 45) {
-    pr = Math.max(1, pr - .25);
-    renderer.setPixelRatio(pr); composer.setPixelRatio(pr); starU.uPx.value = pr; resize();
+  if (!raw || raw > .25 || level === STEPS.length - 1) return;   // a big gap is the tab coming back, not a slow frame
+  if (settle > 0) { settle--; return; }                            // frames right after a change (or the first ones) say little
+  win.push(raw); if (win.length < 30) return;
+  const avg = win.reduce((a, b) => a + b) / win.length, spread = Math.max(...win) - Math.min(...win);
+  // A steady 30 frames a second is the browser holding it there (a phone in low-power mode): fewer pixels wouldn't help.
+  const held30 = avg > .029 && avg < .037 && spread < .008;
+  win.length = 0;
+  if (avg > 1 / 45 && !held30) {
+    level++; [pr] = STEPS[level]; bloomOn = !!STEPS[level][1];
+    renderer.setPixelRatio(pr); starU.uPx.value = debris.material.uniforms.uPx.value = pr; resize(); settle = 20;
   }
-  slowSum = slowN = 0;
 }
 function resize() {
   const w = innerWidth, h = innerHeight;
-  renderer.setSize(w, h, false); composer.setSize(w, h);
+  renderer.setSize(w, h, false); VIEW_H.value = h * renderer.getPixelRatio();
+  if (bloomOn) { composer.setPixelRatio(pr); composer.setSize(w, h); }   // without bloom its buffers aren't used: leave them small
   camera.aspect = w / h; camera.updateProjectionMatrix();
 }
 addEventListener('resize', resize); resize();
@@ -472,8 +522,10 @@ function tick(t) {
       p.pair.rotation.y += dt * .5 * Math.max(timeScale, .3);
       const k = (now * .35) % 1, out = k < .5, u = easeIO((k % .5) * 2);
       p.packet.position.lerpVectors(p.ends[out ? 0 : 1].position, p.ends[out ? 1 : 0].position, u); p.packet.position.y = Math.sin(u * Math.PI) * p.size * .35;
-      p.packet.material.color.setRGB(...(out ? [3, 2.4, 1.6] : [1.6, 2.4, 3.2]));   // the brief goes out warm, the diff comes back cool
+      if (out) p.packet.material.color.setRGB(3, 2.4, 1.6); else p.packet.material.color.setRGB(1.6, 2.4, 3.2);   // the brief goes out warm, the diff comes back cool
     }
+    if (p.tablet) p.tablet.tick(now);
+    if (p.ascii) p.ascii.tick(now);
     if (p.ring) p.ring.material.uniforms.uCenter.value.copy(p.pos);
     if (p.face && !(p.cab && view === 'arcade')) {   // models turn to face you (the head fully, the machines about their upright)
       if (p.full) {
@@ -488,6 +540,7 @@ function tick(t) {
     p.hover = lerp(p.hover, hover === p.i ? 1 : 0, 1 - Math.exp(-dt * 8));
     for (const m of p.mats) if (m.uniforms.uHover) m.uniforms.uHover.value = p.hover;
   }
+  if (god && phase === 'bang') godFrame();
   for (const m of shaded) if (m.uniforms.uTime) m.uniforms.uTime.value = now;
   sun.material.uniforms.uTime.value = corona.material.uniforms.uTime.value = now;
   starU.uTime.value = now;
@@ -523,8 +576,10 @@ function tick(t) {
   if (phase === 'live') for (const p of planets) {
     tmp2.copy(p.pos); tmp2.y += p.size * 1.35;
     const v = tmp2.project(camera), on = v.z < 1 && Math.abs(v.x) < 1.2 && Math.abs(v.y) < 1.2 && view !== 'arcade';
-    p.lbl.style.transform = `translate(${((v.x * .5 + .5) * w).toFixed(1)}px,${((-v.y * .5 + .5) * h).toFixed(1)}px) translate(-50%,-100%)`;
-    p.lbl.style.visibility = on ? '' : 'hidden';
+    if (on !== p.lblOn) { p.lblOn = on; p.lbl.style.visibility = on ? '' : 'hidden'; }
+    if (!on) continue;   // only touch the page's styles when something changed: each write makes the browser restyle
+    const tr = `translate(${Math.round((v.x * .5 + .5) * w)}px,${Math.round((-v.y * .5 + .5) * h)}px) translate(-50%,-100%)`;
+    if (tr !== p.lblT) { p.lblT = tr; p.lbl.style.transform = tr; }
   }
 
   // the game's frame rides on the cabinet screen once the camera is nearly there
@@ -535,7 +590,7 @@ function tick(t) {
     }
   }
 
-  composer.render(dt);
+  if (bloomOn) composer.render(dt); else renderer.render(scene, camera);   // the canvas gets the same tone mapping either way
   requestAnimationFrame(tick);
 }
 requestAnimationFrame(tick);

@@ -120,9 +120,9 @@ body.playing #panel{display:none}
 @media (prefers-reduced-motion:reduce){#bang .s{animation:none}#panel{animation:none}#flash.go{animation-duration:.01s}}
 body.focused .lbl.sel{opacity:0}
 
-/* Firefox redraws blurred glass over the moving scene every frame, and slowly, so there the panels are plain and darker
-   instead (js/projects.js adds .ff to <html>). */
-.ff #index,.ff #panel,.ff #cab-x{-webkit-backdrop-filter:none;backdrop-filter:none}
-.ff #index{background:rgba(12,12,16,.86)}
-.ff #panel{background:linear-gradient(180deg,rgba(24,22,28,.95),rgba(13,12,16,.96))}
-.ff #cab-x{background:rgba(12,12,16,.88)}
+/* Firefox redraws blurred glass over the moving scene every frame, and slowly, and so do phones, so there the panels are
+   plain and darker instead (js/projects.js adds .ff or .lite to <html>). */
+.ff #index,.ff #panel,.ff #cab-x,.lite #index,.lite #panel,.lite #cab-x{-webkit-backdrop-filter:none;backdrop-filter:none}
+.ff #index,.lite #index{background:rgba(12,12,16,.86)}
+.ff #panel,.lite #panel{background:linear-gradient(180deg,rgba(24,22,28,.95),rgba(13,12,16,.96))}
+.ff #cab-x,.lite #cab-x{background:rgba(12,12,16,.88)}
