@@ -10,10 +10,11 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildZ420 } from './z420.js';
 import { buildMyPc } from './my-pc.js?v=32';
 import { buildCabinet } from './arcade-cabinet.js?v=2';
-import * as S from './space-shaders.js?v=2';
+import * as S from './space-shaders.js?v=3';
 
 const $ = s => document.querySelector(s);
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -23,17 +24,21 @@ const easeOut = x => 1 - Math.pow(1 - x, 3);
 const lerp = (a, b, t) => a + (b - a) * t;
 const turn = (from, to) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from));   // `to`, unwrapped to the nearest turn from `from`
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+// Firefox redraws a blurred-glass panel (backdrop-filter) over a moving canvas very slowly, so css/projects.css gives it plain dark panels.
+if (/\bFirefox\//.test(navigator.userAgent)) document.documentElement.classList.add('ff');
 
 // ---------- renderer ----------
 const canvas = $('#sky');
 let renderer;
 try {
-  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  // antialias off: the scene is drawn into the bloom pass's own buffers, so the canvas's own antialiasing only costs time and memory.
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
 } catch (e) {
   document.documentElement.classList.remove('js');   // no WebGL: show the plain list
   throw e;
 }
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+const MAX_PR = Math.min(devicePixelRatio, 1.75);
+renderer.setPixelRatio(MAX_PR);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1;
 
@@ -86,6 +91,34 @@ function world(kind, color, size, seed) {
   const atm = sphere(size * 1.07, S.atmosphereMaterial(kind === 'ocean' ? '#7fb6ff' : color, air)); shaded.push(atm.material);
   m.add(atm); return m;
 }
+// The Z420 and my PC are each a few hundred small parts. They never come apart on this page, so join the parts that look
+// the same into one mesh: far fewer draw calls, which Firefox pays much more for than Chrome does. How they look doesn't change.
+const sameLook = m => [m.type, m.color?.getHex(), m.emissive?.getHex(), m.emissiveIntensity, m.roughness, m.metalness, m.side, m.opacity,
+  m.transparent, m.alphaTest, m.flatShading, m.vertexColors, m.envMapIntensity, m.depthWrite, m.depthTest, m.toneMapped, m.wireframe,
+  m.polygonOffset, m.polygonOffsetFactor, m.polygonOffsetUnits, m.clearcoat, m.transmission, m.sheen, m.ior, m.blending, m.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile && m.uuid,
+  ...['map', 'emissiveMap', 'normalMap', 'roughnessMap', 'metalnessMap', 'alphaMap', 'aoMap', 'envMap'].map(k => m[k]?.uuid)].join('|');
+function flatten(root) {
+  root.updateMatrixWorld(true);
+  const toRoot = root.matrixWorld.clone().invert(), groups = new Map(), mx = new THREE.Matrix4();
+  root.traverseVisible(o => {
+    const line = o.isLineSegments, mat = o.material;
+    if (!(o.isMesh || line) || o.isInstancedMesh || o.isSkinnedMesh || Array.isArray(mat) || o.renderOrder || (mat.transparent && !line)) return;
+    mx.multiplyMatrices(toRoot, o.matrixWorld);
+    if (!line && mx.determinant() < 0) return;   // a mirrored part would turn inside out
+    const g = o.geometry, key = `${line}|${!!g.index}|${Object.keys(g.attributes).sort()}|${Object.keys(g.morphAttributes).length}|${sameLook(mat)}`;
+    if (!groups.has(key)) groups.set(key, { mat, line, parts: [] });
+    groups.get(key).parts.push([o, mx.clone()]);
+  });
+  for (const { mat, line, parts } of groups.values()) {
+    if (parts.length < 2) continue;
+    const geo = mergeGeometries(parts.map(([o, m]) => o.geometry.clone().applyMatrix4(m)));
+    if (!geo) continue;
+    for (const [o] of parts) o.removeFromParent();
+    root.add(line ? new THREE.LineSegments(geo, mat) : new THREE.Mesh(geo, mat));
+  }
+  return root;
+}
+
 function dotTex() {
   const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
   const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, '#fff'); r.addColorStop(.25, 'rgba(255,255,255,.5)'); r.addColorStop(1, 'rgba(255,255,255,0)');
@@ -116,16 +149,19 @@ const planets = items.map((li, i) => {
     const packet = new THREE.Sprite(new THREE.SpriteMaterial({ map: dotTex(), color: new THREE.Color(3, 2.6, 2), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
     packet.scale.setScalar(size * .28); pair.add(packet); p.packet = packet; p.ends = [a, b];
   }
+  if (d.voice) { p.voice = new Audio(d.voice); p.voice.preload = 'auto'; }
   if (kind === 'model') new GLTFLoader().load(d.model, ({ scene: m }) => {
     p.face = add(fit(m, size)); p.full = true;
   }, undefined, () => { p.globe = add(world('rock', color, size, i)); });   // the model didn't load: a plain world instead
   if (kind === 'server') {   // my Z420 (js/z420.js) with its side panel off, open side to the camera
     const z = new THREE.Group(), { hinge } = buildZ420(z); hinge.parent && hinge.parent.remove(hinge);
-    p.face = add(fit(z, size * 1.15)); p.faceOff = Math.PI / 2;
+    p.face = add(fit(flatten(z), size * 1.15)); p.faceOff = Math.PI / 2;
   }
   if (kind === 'pc') {   // my own PC (js/my-pc.js), glass side to the camera
-    const pc = buildMyPc(renderer); pc.traverse(o => { if (o.isPointLight) o.intensity = 0; });   // its inner lights suit the Other work page's scale
-    p.face = add(fit(pc, size * 1.15)); p.faceOff = Math.PI / 2;
+    // Its inner lights suit the Other work page's scale, so take them out. (Turned down to 0 they still cost: every lit
+    // material in the scene works out every light in the scene for every pixel, whatever its strength.)
+    const pc = buildMyPc(renderer), inner = []; pc.traverse(o => o.isLight && inner.push(o)); inner.forEach(l => l.removeFromParent());
+    p.face = add(fit(flatten(pc), size * 1.15)); p.faceOff = Math.PI / 2;
   }
   if (kind === 'arcade') {   // the cabinet, playing Meteor Shower to itself
     const cab = buildCabinet(size * 2.1); cab.position.y = -size * 1.05;
@@ -135,7 +171,7 @@ const planets = items.map((li, i) => {
   p.orbit = S.orbitLine(R, color); pivot.add(p.orbit);
   scene.add(pivot);
 
-  const hov = el => { el.addEventListener('click', () => focus(i)); el.addEventListener('pointerenter', () => hoverTo(i)); el.addEventListener('pointerleave', () => hoverTo(-1)); return el; };
+  const hov = el => { el.addEventListener('click', () => { focus(i); speak(i); }); el.addEventListener('pointerenter', () => hoverTo(i)); el.addEventListener('pointerleave', () => hoverTo(-1)); return el; };
   const lbl = document.createElement('button'); lbl.type = 'button'; lbl.className = 'lbl'; lbl.tabIndex = -1; lbl.setAttribute('aria-hidden', 'true');
   lbl.textContent = p.name; labels.append(hov(lbl)); p.lbl = lbl;
   const btn = document.createElement('button'); btn.type = 'button'; btn.innerHTML = `<b>${String(i + 1).padStart(2, '0')}</b> `; btn.append(p.name);
@@ -254,6 +290,10 @@ function focus(i) {
   userYaw = turn(cam.yaw, Math.atan2(-pos.x, -pos.z) + .55); userPitch = .22; zoom = 1;
   planets[i].btn.scrollIntoView({ block: 'nearest', inline: 'center', behavior: calm ? 'auto' : 'smooth' });
 }
+function speak(i) {   // a world with a data-voice says its line when you click it (willbot)
+  const a = planets[i]?.voice; if (!a || phase !== 'live') return;
+  a.currentTime = 0; a.play().catch(() => {});
+}
 function overview() {
   if (view === 'arcade') leaveArcade(true);
   sel = -1; view = 'overview'; panel.hidden = true; document.body.classList.remove('focused'); userPitch = .42; zoom = 1;
@@ -309,7 +349,7 @@ canvas.addEventListener('pointermove', e => {
 });
 canvas.addEventListener('pointerup', e => {
   if (!drag) return; const moved = drag.moved; drag = null;
-  if (moved < 6) { const i = pick(e.clientX, e.clientY); if (i >= 0) focus(i); else if (view === 'focus') overview(); }
+  if (moved < 6) { const i = pick(e.clientX, e.clientY); if (i >= 0) { focus(i); speak(i); } else if (view === 'focus') overview(); }
 });
 canvas.addEventListener('pointercancel', () => { drag = null; });
 canvas.addEventListener('wheel', e => { if (phase === 'live' && view !== 'arcade') { e.preventDefault(); zoom = clamp(zoom * Math.exp(e.deltaY * .001), .45, 1.6); } }, { passive: false });
@@ -383,7 +423,20 @@ function bangFrame(dt) {
 }
 
 // ---------- every frame ----------
-const clock = new THREE.Clock();
+// Time comes from the frame's own timestamp, not from reading the clock inside the frame: Firefox runs this callback at a
+// less even point in each frame (and rounds its clock more), and that unevenness can show up as judder in everything that moves.
+let lastT = 0, now = 0;
+// If frames keep coming slowly (a weaker GPU, or a big screen), draw fewer pixels: step the resolution down, never below 1.
+let pr = MAX_PR, slowSum = 0, slowN = 0;
+function adapt(raw) {
+  if (phase !== 'live' || raw > .25 || pr <= 1) return;   // a big gap is the tab coming back, not a slow frame
+  slowSum += raw; if (++slowN < 90) return;
+  if (slowSum / slowN > 1 / 45) {
+    pr = Math.max(1, pr - .25);
+    renderer.setPixelRatio(pr); composer.setPixelRatio(pr); starU.uPx.value = pr; resize();
+  }
+  slowSum = slowN = 0;
+}
 function resize() {
   const w = innerWidth, h = innerHeight;
   renderer.setSize(w, h, false); composer.setSize(w, h);
@@ -391,9 +444,11 @@ function resize() {
 }
 addEventListener('resize', resize); resize();
 
-const camDir = new THREE.Vector3();
-function tick() {
-  const dt = Math.min(clock.getDelta(), .05), now = clock.elapsedTime;
+const camDir = new THREE.Vector3(), qWas = new THREE.Quaternion(), qGoal = new THREE.Quaternion();
+function tick(t) {
+  const raw = lastT ? (t - lastT) / 1000 : 0; lastT = t; now = t / 1000;
+  const dt = Math.min(raw, .05);
+  adapt(raw);
   if (phase === 'bang') bangFrame(dt);
   if (phase === 'gate') {   // the point breathes, and leans toward the pointer
     const near = Math.exp(-mouse.length() * 3);
@@ -422,8 +477,8 @@ function tick() {
     if (p.ring) p.ring.material.uniforms.uCenter.value.copy(p.pos);
     if (p.face && !(p.cab && view === 'arcade')) {   // models turn to face you (the head fully, the machines about their upright)
       if (p.full) {
-        const q = p.face.quaternion.clone(); p.face.lookAt(camera.position); const goalQ = p.face.quaternion.clone();
-        p.face.quaternion.copy(q).slerp(goalQ, 1 - Math.exp(-dt * 2.5));
+        qWas.copy(p.face.quaternion); p.face.lookAt(camera.position); qGoal.copy(p.face.quaternion);
+        p.face.quaternion.copy(qWas).slerp(qGoal, 1 - Math.exp(-dt * 2.5));
       } else {
         const r = p.face.rotation.y;
         p.face.rotation.y = lerp(r, turn(r, Math.atan2(camera.position.x - p.pos.x, camera.position.z - p.pos.z) + p.faceOff), 1 - Math.exp(-dt * 2.2));

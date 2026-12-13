@@ -91,6 +91,8 @@ export function stars(count, rMin, rMax) {
 }
 
 // ---------- the sun: boiling granulation, darker at the rim, very bright ----------
+// GLARE sets how bright the sun and its corona are, and so how much the bloom pass makes it glare. 1 was the first look.
+const GLARE = .6;
 export function sunMaterial() {
   return new THREE.ShaderMaterial({
     uniforms: { uTime: { value: 0 }, uHeat: { value: 1 } },
@@ -106,7 +108,7 @@ export function sunMaterial() {
         float mu = max(dot(normalize(vN), normalize(vV)), 0.);
         float limb = pow(mu, .45);
         vec3 col = mix(vec3(2.2,.85,.28), vec3(3.4,2.4,1.35), smoothstep(-.2,.9,n)) * (.55 + .45*limb);
-        gl_FragColor = vec4(col * uHeat, 1.);
+        gl_FragColor = vec4(col * uHeat * ${GLARE.toFixed(3)}, 1.);
       }`,
   });
 }
@@ -126,7 +128,7 @@ export function coronaMaterial() {
         float rays = .55 + .45*snoise(vec3(cos(a)*2.2, sin(a)*2.2, uTime*.06)) + .35*snoise(vec3(cos(a)*7., sin(a)*7., uTime*.1));
         float glow = exp(-r*7.5)*1.6 + exp(-r*3.2)*.35 * rays + exp(-r*1.4)*.05;
         glow *= smoothstep(1., .55, r);
-        gl_FragColor = vec4(vec3(1.,.62,.32) * glow * uHeat, 1.);
+        gl_FragColor = vec4(vec3(1.,.62,.32) * glow * uHeat * ${(GLARE * .9).toFixed(3)}, 1.);
       }`,
   });
 }

@@ -21,7 +21,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#1c1714">
 <link rel="stylesheet" href="css/styles.css?v=15">
-<link rel="stylesheet" href="css/projects.css?v=2">
+<link rel="stylesheet" href="css/projects.css?v=3">
 </head>
 <body class="sky-page">
 <script>document.documentElement.classList.add('js');setTimeout(()=>{if(!window.skyUp)document.documentElement.classList.remove('js')},10000)   // the scene never started: show the plain list</script>
@@ -63,13 +63,14 @@
               | model (a .glb in data-model) | server (the Z420) | pc (my PC) | arcade (the cabinet; its <ul> lists the games)
      data-c   colour        data-s  size (about 0.8 to 1.6)
      data-tag the small line above the title        data-status  a tag beside the title, like "In progress"
+     data-voice a sound file the world says when it's clicked (willbot's is assets/audio/willbot-voiceline.mp3: replace that file)
      data-repo owner/name on GitHub: commits, dates and languages come from data/github-stats.json
               (run tools/github-stats.sh after adding one). A link to github.com in the <li> becomes the "on GitHub" link. ===== -->
 <ol id="list">
   <li data-k="binary" data-c="#d9a46c" data-s="1.15" data-tag="Developer tool · 2026" data-repo="Braydenp006/handoff"><h2>handoff</h2><p>Hands a scoped coding task to a cheaper worker model. Claude writes the brief and reviews the diff, and every run happens in its own git worktree. It comes with a benchmark of 43 tasks across 16 categories.</p><a href="https://github.com/Braydenp006/handoff">Source</a></li>
   <li data-k="paper" data-c="#efe4cf" data-s="1.2" data-tag="Notes app · 2026" data-status="In progress" data-repo="Braydenp006/styli"><h2>Styli</h2><p>A local-first notes app. Handwriting comes first on Android, a Go hub serves a JSON API and a web UI, and a local AI reads handwriting into plain Markdown. The Go core is done and builds for Linux, FreeBSD and Windows.</p><a href="https://github.com/Braydenp006/styli">Source</a></li>
   <li data-k="terminal" data-c="#a6ffbe" data-s="1" data-tag="Studrocket · learning tool · 2026" data-status="In progress" data-repo="Braydenp006/Onizuka"><h2>Oni</h2><p>A local-first, keyboard-first learning platform that runs in the terminal (Textual and Typer), with a tutor named Onizuka. The code is private for now.</p></li>
-  <li data-k="model" data-c="#9ef0c0" data-s="1.4" data-model="assets/models/WillHead.glb" data-tag="Voice assistant · 2026" data-repo="Braydenp006/willbot"><h2>willbot</h2><p>A talking-head voice assistant: faster-whisper, a local LLM, Chatterbox voice and a three.js head that lip-syncs.</p><a href="https://github.com/Braydenp006/willbot">Source</a></li>
+  <li data-k="model" data-c="#9ef0c0" data-s="1.4" data-model="assets/models/WillHead.glb" data-voice="assets/audio/willbot-voiceline.mp3" data-tag="Voice assistant · 2026" data-repo="Braydenp006/willbot"><h2>willbot</h2><p>A talking-head voice assistant: faster-whisper, a local LLM, Chatterbox voice and a three.js head that lip-syncs.</p><a href="https://github.com/Braydenp006/willbot">Source</a></li>
   <li data-k="ocean" data-c="#4f86b8" data-s="1.05" data-tag="Security awareness · 2025" data-repo="Braydenp006/Phisher"><h2>Phisher</h2><p>A phishing-awareness simulation with tracking links and a results report. Sent to 200+ employees.</p><a href="https://github.com/Braydenp006/Phisher">Source</a></li>
   <li data-k="server" data-c="#6aa7ff" data-s="1.2" data-tag="Infrastructure"><h2>Home server</h2><p>FreeBSD on an HP Z420, one jail per service. It serves this site.</p><a href="how-it-runs.html">How it runs</a></li>
   <li data-k="arcade" data-c="#b49ad6" data-s="1.5" data-tag="Games"><h2>Arcade</h2><p>Three games I wrote. Press Play and the camera flies into the cabinet, where the real game runs on its screen.</p>
@@ -89,6 +90,6 @@
 </main>
 
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"},"integrity":{"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js":"sha384-IDC7sAMAIMB/TZ6dgKKPPAKZ2bXXXP8+FBMBC8cU319eBhKITx+PaalhfDkDNH28","https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/environments/RoomEnvironment.js":"sha384-9ItPPH2vgKbkvgrqTKq7ptGYe+WuAnqlZtlqleJW4/CJjnM5R7C+efD6iS7ADPJ9","https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/GLTFLoader.js":"sha384-Lq1Wl94so5JCKGDvezrdVMJhdeKQkwb8iwRo59QrPPd61CnrCJZLxYmFlQ8ZuOKR","https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/utils/BufferGeometryUtils.js":"sha384-wOjwauvHlJO7K6APr7FmMGH2nupQa3Ndzas9bJZhsAMOK055efJud8ns4aYmASKv","https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/EffectComposer.js":"sha384-L+Ns9skCAqjab7aG8LH5VLknBCoENW7p37sOj39jnITwlWZFabWc29JwzgYf6ygy","https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/RenderPass.js":"sha384-JBzMcXwTgF2e9tw3AU4+jg+nVDdl7hTHlT0C5qZVa/1DUUe/KIm4L3e2jorIH28/","https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/UnrealBloomPass.js":"sha384-NLbvCtTvm5zjFCKW1mFWUjcnFLVOn258z3hKOAoYCXJ1DtQO54I+x5LPquFbIig+","https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/OutputPass.js":"sha384-pAQ55aG4oXjA92n2goVLMWU14Ik/bNUs29MfxOM6meGyGzTJoFm7WxEU0D0SqsNI","https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/Pass.js":"sha384-gSqIFh8vMmp1veyOysIS3KPVUl/A5JPefYvW4b89OeYeW0bwkrjN7qcC1h0XJK/K","https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/ShaderPass.js":"sha384-zetU6HhR/vTtgSvnS9DE+GQPZhVT/ZOSLa/1+DSM6rkM9hvBgQWr9bCEosZt93ch","https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/MaskPass.js":"sha384-SDM80tiGflO8UDV/QzR/mASjcc/+wF7KfRVFNHJUIPcTctwoPI8GoWVTlccZw7V4","https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/shaders/CopyShader.js":"sha384-kzVlcj2amFaRNIWZ5zE0PmIN+QTNWWvrgKk31S8N/7w0nf7Qq3xqxHRLbD2UPPSl","https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/shaders/LuminosityHighPassShader.js":"sha384-a6qrIDfNt1Ss7Z4VtgMalz9gq8H/Up3lSSf1Agc4HRaDMvNd9eP9k7DckAv5JxQF","https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/shaders/OutputShader.js":"sha384-CdpJL3xlIkjJQAbzgyazSoOx+/oBcwUCsBVSU25SKy8/PEdYEn24U+4mnmx3R4YX"}}</script>
-<script type="module" src="js/projects.js?v=2"></script>
+<script type="module" src="js/projects.js?v=3"></script>
 </body>
 </html>
