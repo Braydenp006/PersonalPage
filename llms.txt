@@ -1,0 +1,18 @@
+# Brayden Paterson
+
+> Brayden Paterson: Computing student at Queen's University (Cybersecurity, Math minor). Two summers on IT service desks. Looking for a 4-month co-op from May 2027 in technical sales / pre-sales, or servers and infrastructure, in Toronto, York Region or Kingston.
+
+This is the plain version of https://braydenpaterson.ca for AI agents. The full site is interactive (3D scenes, games) and says the same things.
+Everything below in one file: https://braydenpaterson.ca/llms-full.txt · as one plain HTML page: https://braydenpaterson.ca/agents.html
+
+## Pages
+- [Brayden Paterson](https://braydenpaterson.ca/index.html.md): who he is, what he is looking for, how to contact him
+- [About Brayden Paterson](https://braydenpaterson.ca/about.html.md): work history, education, skills and hobbies
+- [Resume](https://braydenpaterson.ca/resume.html.md): resume versions as PDFs
+- [Projects](https://braydenpaterson.ca/projects.html.md): software, hardware and games, with GitHub links
+- [How this site runs](https://braydenpaterson.ca/how-it-runs.html.md): the self-hosted FreeBSD server behind this site
+- [Other work](https://braydenpaterson.ca/other-work.html.md): websites and custom PCs built for people
+
+## Elsewhere
+- [GitHub](https://github.com/Braydenp006)
+- [LinkedIn](https://www.linkedin.com/in/braydenpaterson/)

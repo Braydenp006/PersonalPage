@@ -1,0 +1,273 @@
+# Brayden Paterson
+
+Brayden Paterson: Computing student at Queen's University (Cybersecurity, Math minor). Two summers on IT service desks. He hosts this site himself, on a home server ([how it runs](https://braydenpaterson.ca/how-it-runs.html.md)).
+
+- **Looking for:** A 4-month co-op from May 2027
+- **In:** Technical sales / pre-sales, or servers and infrastructure
+- **Where:** Toronto, York Region or Kingston
+
+## Contact
+- Contact me: braydenp006@gmail.com
+- GitHub: https://github.com/Braydenp006
+- LinkedIn: https://www.linkedin.com/in/braydenpaterson/
+
+## Pages
+- [About](https://braydenpaterson.ca/about.html.md): work history, education, skills and hobbies
+- [Resume](https://braydenpaterson.ca/resume.html.md): the three resume versions (PDF)
+- [Projects](https://braydenpaterson.ca/projects.html.md): software, hardware and games
+- [How this site runs](https://braydenpaterson.ca/how-it-runs.html.md): the home server that serves this site
+- [Other work](https://braydenpaterson.ca/other-work.html.md): websites and custom PCs built for people
+
+Full, interactive page: https://braydenpaterson.ca/
+
+---
+
+# About Brayden Paterson
+
+- **Program:** Computing
+- **Focus:** Cybersecurity
+- **Minor:** Mathematics
+- **School:** Queen's
+- **Based in:** Holland Landing
+- **Co-op:** 4 months, May 2027
+- **Status:** Open to a co-op from May 2027
+
+## Work experience
+### IT Service Desk, York Region (May 2026 – August 2026)
+- Supported MS365, eDocs, InforXM, Jira and other applications for a regional government office
+- Helped migrate service documentation from eDocs to a new SharePoint site
+- Managed an inventory of 200+ monitors, decommissioning older units and replacing them to meet equipment standards
+- Helped coordinate a floor-to-floor office relocation to keep downtime low for staff
+
+### IT Service Desk, New Leaf (May 2025 – September 2025)
+- Built a phishing simulation with SendGrid and a tracking link, sent to 200+ employees, with a dashboard showing results per site
+- Made phishing training videos for all employees and presented the results to upper management
+- Led a migration from Linux to Windows, imaging machines with Clonezilla
+- Designed and delivered four months of Windows training, in person and on video
+- Supported 10+ sites: repaired laptops, diagnosed printer and network issues, installed security cameras
+
+### Landscaper, Unionville Property Care (April 2024 – August 2024)
+- Became proficient with landscaping equipment: mowers, trimmers, blowers and more
+- Worked with the team to finish landscaping projects efficiently
+
+### Fry Cook / Cashier, Mary Brown's (June 2022 – January 2024)
+- Applied WHMIS training to keep the workplace compliant
+- Trained multiple new employees
+
+### Fry Cook, Little Brothers Kitchen (July 2021 – April 2022)
+- Cooked a range of dishes and kept the kitchen and front area clean
+- Provided high quality service and food to customers
+
+## Education
+### Bachelor of Computing, Cybersecurity Specialization, Queen's University (September 2024 – present)
+- Minor in Math
+- Relevant coursework: Operating Systems, System Level Programming, Software Quality Assurance
+
+### High school, Dr. John M. Denison Secondary School
+
+## In numbers
+- Employees in my phishing test: 200+
+- Sites supported: 10+
+- Monitors managed: 200+
+- PCs built and sold: 5
+- Months of Windows training: 4
+- Services on my server: 11
+- Backup history kept: ~3 wk
+- Jobs held: 5
+
+## Skills and tools
+### Systems
+- **Linux**: My daily driver: command line, shell scripting, package management, system administration.
+- **FreeBSD**: Runs my home server: one jail per service, every service set up by hand.
+- **Windows**: Supported it across two service desks, and led a Linux-to-Windows migration with Clonezilla.
+- **HP Z420**: The home server this site runs on.
+
+### Languages
+- **Python**
+- **Java**
+- **Bash**: Shell scripting on Linux and FreeBSD.
+- **C**
+
+### Tools
+- **Git**: Self-hosted Git server, mirroring my GitHub.
+- **Docker**: Ran my previous Debian server: Nextcloud, Jellyfin, Immich, Vaultwarden and more.
+- **Jira**: Ticketing on the service desk.
+- **SendGrid**: Sent the phishing simulation to 200+ employees.
+- **Clonezilla**: Imaged and deployed the OS for a Linux-to-Windows migration.
+- **Ollama**: Local LLM hosting for willbot, my voice assistant.
+
+### Network
+- **WireGuard**: My VPN: the only way into my server for admin.
+- **Tailscale**: Remote access to my devices.
+- **OpenWrt**: Router set up as a routed wireless client, with separate zones for servers, personal devices and IoT.
+
+### Hardware
+- **Raspberry Pi**: Wake-word activation for willbot.
+- **Arduino**
+- **SolidWorks**: 3D modelling.
+- **PC building**: Built and sold 5 custom gaming PCs for local customers.
+
+## Off the clock
+- Brazilian Jiu-Jitsu (activity)
+- Rock climbing (activity)
+- Skiing (activity)
+- Weightlifting (activity)
+- Cybersecurity (interest)
+- Self-hosting (interest)
+- Vintage electronics (interest)
+
+Full, interactive page: https://braydenpaterson.ca/about.html
+
+---
+
+# Resume
+
+Three versions of the same resume, each leading with different strengths. The general one is **IT and infrastructure**.
+
+- [Technical sales](https://braydenpaterson.ca/assets/Resumes/BraydenPatersonSales.pdf) (PDF): Leads with client-facing work: explaining tech to non-technical staff, delivering training, and presenting results to management.
+- [IT and infrastructure](https://braydenpaterson.ca/assets/Resumes/BraydenPatersonIT.pdf) (PDF): Leads with hands-on support: two service desk roles, hardware repair, OS imaging, inventory, and the tools I use day to day.
+- [Cybersecurity](https://braydenpaterson.ca/assets/Resumes/BraydenPatersonCyber.pdf) (PDF): Leads with security: the phishing simulation I ran for 200+ employees, firewall and VPN setup, and relevant coursework.
+
+Work history, education and skills are on the [About page](https://braydenpaterson.ca/about.html.md).
+
+Full, interactive page: https://braydenpaterson.ca/resume.html
+
+---
+
+# Projects
+
+Things Brayden Paterson has built: software, hardware and a few games.
+
+## handoff
+Developer tool · 2026
+
+Hands a scoped coding task to a cheaper worker model. Claude writes the brief and reviews the diff, and every run happens in its own git worktree. It comes with a benchmark of 43 tasks across 16 categories.
+
+GitHub: 192 commits · started 2026 · Shell, Python, HTML
+
+[Source](https://github.com/Braydenp006/handoff)
+
+## Styli
+Notes app · 2026 · In progress
+
+A local-first notes app. Handwriting comes first on Android, a Go hub serves a JSON API and a web UI, and a local AI reads handwriting into plain Markdown. The Go core is done and builds for Linux, FreeBSD and Windows.
+
+GitHub: 177 commits · started 2026 · Go, Kotlin, JavaScript
+
+[Source](https://github.com/Braydenp006/styli)
+
+## Oni
+Studrocket · learning tool · 2026 · In progress
+
+A local-first, keyboard-first learning platform that runs in the terminal (Textual and Typer), with a tutor named Onizuka. The code is private for now.
+
+## willbot
+Voice assistant · 2026
+
+A talking-head voice assistant: faster-whisper, a local LLM, Chatterbox voice and a three.js head that lip-syncs.
+
+GitHub: 15 commits · started 2026 · Python, HTML, JavaScript
+
+[Source](https://github.com/Braydenp006/willbot)
+
+## Phisher
+Security awareness · 2025
+
+A phishing-awareness simulation with tracking links and a results report. Sent to 200+ employees.
+
+GitHub: 86 commits · started 2025 · HTML, Python
+
+[Source](https://github.com/Braydenp006/Phisher)
+
+## Home server
+Infrastructure
+
+FreeBSD on an HP Z420, one jail per service. It serves this site.
+
+[How it runs](https://braydenpaterson.ca/how-it-runs.html)
+
+## Arcade
+Games
+
+Three games I wrote.
+
+- **Meteor Shower**: A Pygame shooter with power-ups, sound and a high score. [Play](https://braydenpaterson.ca/arcade/meteor-shower/) · [Source](https://github.com/Braydenp006/AstroidClone) (2 commits · started 2024 · Python)
+- **TicTacMinMax**: An unbeatable tic-tac-toe AI using minimax. [Play](https://braydenpaterson.ca/arcade/tictacminmax/) · [Source](https://github.com/Braydenp006/TicTacMinMax) (1 commit · started 2024 · Python)
+- **FloodFill**: The flood-fill algorithm on a pixel grid. [Play](https://braydenpaterson.ca/arcade/floodfill.html) · [Source](https://github.com/Braydenp006/FloodFill) (1 commit · started 2025 · Java)
+
+## PC building
+Hardware
+
+Computers I've built, with photos and details on the Other work page.
+
+[Other work](https://braydenpaterson.ca/other-work.html)
+
+## William mod
+Minecraft mod · 2024
+
+A Minecraft Forge mod adding a tameable custom mob with its own model, sounds and AI.
+
+GitHub: 3 commits · started 2024 · Java
+
+[Source](https://github.com/Braydenp006/williammod)
+
+## Light-following car
+Arduino
+
+An Arduino car you steer with a flashlight, using four light sensors.
+
+GitHub: 4 commits · started 2024 · C++
+
+[Source](https://github.com/Braydenp006/LightControlledCar)
+
+## Linux setup
+Desktop
+
+Arch / CachyOS with niri and Quickshell.
+
+## Tube radio mod
+Hardware · In progress
+
+Adding Bluetooth to an old tube radio.
+
+## 11-bit encoder
+Minecraft redstone
+
+A binary encoder built from redstone logic gates in Minecraft.
+
+## VrankFighters
+My first game
+
+My first game, a Pygame project made to learn Python.
+
+GitHub: 1 commit · started 2024 · Python
+
+Full, interactive page: https://braydenpaterson.ca/projects.html
+
+---
+
+# How this site runs
+
+No cloud host. This site is served by an HP Z420 running FreeBSD, with one jail per service and bhyve Linux VMs for the apps that only ship for Docker. Besides this site it runs my own Git server (Forgejo, mirroring my GitHub), my email, a Minecraft server, Valheim and Sons of the Forest servers I start when they're needed, and willbot, my local AI assistant. Behind my VPN it also keeps my passwords (Vaultwarden), files and calendar (Nextcloud), photos (Immich), databases (PostgreSQL) and monitoring (Prometheus).
+
+## The machine
+- **Intel Xeon E5-2697 v2:** 12 cores / 24 threads.
+- **64 GB DDR3 ECC memory:** Error-correcting RAM, which ZFS is happiest with.
+- **256 GB SSD:** The boot drive. FreeBSD runs from here.
+- **~2 TB mirrored ZFS pool:** Two drives holding the same data, so one can fail without losing anything.
+- **1 TB secondary ZFS pool:** A second pool for everything else.
+
+Full, interactive page: https://braydenpaterson.ca/how-it-runs.html
+
+---
+
+# Other work
+
+I build websites and custom PCs for people.
+
+- **Custom PCs:** Built and sold 5 custom gaming PCs for local customers.
+- **Websites:** Bandits Custom Tables (a mobile sawmill and table maker) and Bike & Hammer (custom mountain bike builds and servicing).
+
+To ask about a build: braydenp006@gmail.com
+
+Full, interactive page: https://braydenpaterson.ca/other-work.html
